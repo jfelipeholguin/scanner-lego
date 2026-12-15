@@ -880,6 +880,7 @@ const N4_DATA = {
         const s = raw.trim().replace(/\s+/g, ' ');
         if (/if\s*\(.*=[^=].*\)/.test(s) && !s.includes('>=') && !s.includes('<=') && !s.includes('!=')) return '<code>=</code> asigna; para mayor o igual usa <code>>=</code>.';
         if (s.includes(';')) return 'Un <code>if</code> no lleva <code>;</code> antes de la llave.';
+        if (/^if\s*\(\s*edad\s*>=\s*18\s*\)$/.test(s)) return 'Falta abrir la llave <code>{</code> al final.';
         if (/^if\s*\(\s*edad\s*>=\s*18\s*\)\s*\{$/.test(s)) return true;
         return 'Escribe <code>if (...) {</code> comparando <code>edad</code> con 18.';
       }
@@ -890,6 +891,7 @@ const N4_DATA = {
       check(raw) {
         const s = raw.trim().replace(/\s+/g, ' ');
         if (/^else\s*\{$/.test(s) || /^\}\s*else\s*\{$/.test(s)) return true;
+        if (/^(\}\s*)?else$/.test(s)) return 'Falta abrir la llave <code>{</code> al final.';
         return 'Escribe <code>} else {</code>.';
       }
     },
@@ -899,7 +901,8 @@ const N4_DATA = {
       check(raw) {
         const s = raw.trim().replace(/\s+/g, ' ');
         if (s.includes('==')) return 'En Java los <code>String</code> no se comparan con <code>==</code>, sino con <code>.equals()</code>.';
-        if (/^if\s*\(\s*plato\.equals\(\s*"pizza"\s*\)\s*\)\s*\{$/.test(s)) return true;
+        if (/^if\s*\(\s*(plato\.equals\(\s*"pizza"\s*\)|"pizza"\.equals\(\s*plato\s*\))\s*\)$/.test(s)) return 'Falta abrir la llave <code>{</code> al final.';
+        if (/^if\s*\(\s*(plato\.equals\(\s*"pizza"\s*\)|"pizza"\.equals\(\s*plato\s*\))\s*\)\s*\{$/.test(s)) return true;
         return 'Usa <code>plato.equals("pizza")</code> dentro de <code>if (...) {</code>.';
       }
     },
@@ -918,6 +921,7 @@ const N4_DATA = {
       hints: ['Usa la palabra clave <code>switch</code> seguida de la variable entre paréntesis.', 'No olvides abrir la llave <code>{</code> al final.'],
       check(raw) {
         const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^switch\s*\(\s*opcion\s*\)$/.test(s)) return 'Falta abrir la llave <code>{</code> al final.';
         if (/^switch\s*\(\s*opcion\s*\)\s*\{$/.test(s)) return true;
         return 'Escribe <code>switch (opcion) {</code>.';
       }
@@ -966,7 +970,7 @@ function showN4Hint() {
 }
 
 function checkN4() {
-  const raw = n4In.value, tasks = n4Tasks();
+  const raw = n4In.value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'"), tasks = n4Tasks();
   if (!raw.trim()) {
     n4In.className = 'code-in err';
     setN4Status('❌ Escribe tu respuesta primero (o toca <b>🤔 No sé</b> si necesitas una pista).', 'err');
@@ -996,7 +1000,11 @@ function openN4(st = '01') {
 }
 
 n4In.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !n4Solved) { e.preventDefault(); checkN4(); }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!n4Solved) checkN4();
+    else ($('#n4Next') || $('#n4Done'))?.click();
+  }
 });
 
 $('#backMenuBtn').onclick = () => showView('viewMenu');
