@@ -33,23 +33,35 @@
   .rm-track{height:7px;border-radius:999px;background:#0d1117;overflow:hidden}
   .rm-fill{height:100%;width:0%;background:#2ea043;transition:width .35s ease}
   .rm-list{display:flex;flex-direction:column;gap:7px}
+  .rm-card{
+    background:#161b22;border:1px solid #2ea043;border-radius:10px;padding:11px 12px;
+    display:flex;flex-direction:column;gap:9px;
+  }
   .rm-row{
     display:flex;align-items:center;gap:10px;width:100%;text-align:left;
     background:#161b22;border:1px solid #30363d;border-radius:10px;padding:11px 12px;color:#f0f6fc;
-    font-family:system-ui,sans-serif;min-height:auto;justify-content:flex-start;
   }
-  .rm-row.open{border-color:#2ea043;cursor:pointer}
-  .rm-row.locked{opacity:.48;cursor:default}
+  .rm-card .rm-row{border:none;padding:0;background:transparent}
+  .rm-row.locked{opacity:.48}
   .rm-num{
     font-family:monospace;font-size:12px;font-weight:800;width:28px;height:28px;border-radius:7px;
     flex:none;display:flex;align-items:center;justify-content:center;background:#0d1117;color:#8b949e;
   }
-  .rm-row.open .rm-num{background:#238636;color:#fff}
+  .rm-card .rm-num{background:#238636;color:#fff}
   .rm-info{flex:1;min-width:0}
   .rm-title{font-size:14px;font-weight:700;color:#f0f6fc}
   .rm-goal{font-size:12px;color:#8b949e}
   .rm-right{font-family:monospace;font-size:12px;font-weight:700;color:#7ee787;flex:none}
   .rm-row.locked .rm-right{color:#8b949e;font-family:system-ui,sans-serif;font-size:11px}
+  .lvl-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .lvl-btn{
+    font-family:system-ui,sans-serif;font-size:12px;font-weight:700;padding:9px 8px;min-height:40px;
+    border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#f0f6fc;
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+  }
+  .lvl-btn.done{border-color:#238636;color:#7ee787}
+  .lvl-btn.ready{border-color:#e3b341;color:#e3b341}
+  .lvl-btn:disabled{opacity:.42;cursor:not-allowed}
 
   /* Flujo del ejercicio */
   .ctx{
@@ -66,17 +78,36 @@
   .status code{font-family:monospace;background:#0d1117;padding:1px 5px;border-radius:5px;color:#79c0ff}
 
   .legos{display:flex;flex-direction:column;gap:7px;background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:12px}
-  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:28px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px}
   .row:empty{display:none}
   .lego{
     font-family:monospace;font-size:13px;font-weight:700;
-    padding:4px 8px;border-radius:6px;border:1px solid #30363d;background:#161b22;color:#8b949e;
+    padding:5px 9px;border-radius:6px;border:1px solid #30363d;background:#161b22;color:#8b949e;
   }
   .lego.cls{border-color:#d29922;color:#e3b341}
   .lego.var{border-color:#388bfd;color:#79c0ff}
   .lego.kw{border-color:#a371f7;color:#d2a8ff}
   .lego.src{border-color:#2ea043;color:#7ee787}
   .lego.out{border-color:#58a6ff;color:#a5d6ff}
+
+  /* Nivel 2: Constructor con fichas mezcladas */
+  .build-zone{
+    min-height:54px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    background:#0d1117;border:1.5px dashed #388bfd;border-radius:12px;padding:10px;
+  }
+  .build-zone.ok{border-style:solid;border-color:#2ea043}
+  .build-zone.err{border-style:solid;border-color:#da3633}
+  .build-hint{font-size:12px;color:#8b949e;font-family:monospace}
+  .pool{display:flex;flex-wrap:wrap;gap:7px}
+  .tok-btn{
+    font-family:monospace;font-size:13px;font-weight:700;
+    padding:9px 12px;min-height:42px;border-radius:8px;border:1px solid #30363d;
+    background:#21262d;color:#f0f6fc;cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .tok-btn:hover{border-color:#79c0ff}
+  .tok-btn.placed{background:#161b22;border-color:#388bfd;color:#79c0ff;min-height:34px;padding:5px 10px}
+  .tok-btn.used{opacity:.25;pointer-events:none}
 
   .keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   button{
@@ -106,7 +137,7 @@
     <div class="rm-hero">
       <div class="rm-top">
         <span class="rm-pct" id="rmPct">0%</span>
-        <span class="rm-tag" id="rmTag">Etapa 01 · 0/5</span>
+        <span class="rm-tag" id="rmTag">Etapa 01 · 0/10</span>
       </div>
       <div class="rm-track"><div class="rm-fill" id="rmFill"></div></div>
       <button class="primary" id="rmStartBtn">▶ Entrar a 01 · Variables y Scanner</button>
@@ -114,29 +145,45 @@
     <div class="rm-list" id="rmList"></div>
   </section>
 
-  <!-- VISTA 2: FLUJO RESTAURANTE (ETAPA 01) -->
+  <!-- VISTA 2: NIVEL 1 (GUIADO) -->
   <section id="viewFlow" class="hide" style="display:flex;flex-direction:column;gap:10px">
     <div class="bar">
       <button class="back-btn" id="backMenuBtn">← Ruta</button>
-      <span><b>01 · Variables y Scanner</b></span>
+      <span><b>N1 · Guiado</b></span>
       <span id="stepLbl">CONTRATAR</span>
     </div>
-
     <div class="ctx">
       <span id="ctxTitle">🍽️ Tu restaurante acaba de abrir</span>
       <span id="ctxOrder">0 / 4</span>
     </div>
-
     <div class="status" id="status"></div>
-
     <section class="legos" aria-label="Bloques Lego de Java">
       <div class="row" id="rowHire"></div>
       <div class="row" id="rowVar"></div>
       <div class="row" id="rowProc"></div>
       <div class="row" id="rowClose"></div>
     </section>
-
     <section class="keys" id="keys"></section>
+  </section>
+
+  <!-- VISTA 3: NIVEL 2 (CONSTRUCTOR SIN PISTAS) -->
+  <section id="viewN2" class="hide" style="display:flex;flex-direction:column;gap:10px">
+    <div class="bar">
+      <button class="back-btn" id="backMenuN2">← Ruta</button>
+      <span><b>N2 · Constructor</b></span>
+      <span id="n2Lbl">RETO 1 / 5</span>
+    </div>
+    <div class="ctx">
+      <span id="n2Ctx">🧱 Arma la línea completa en orden</span>
+      <span id="n2Score">0 / 5</span>
+    </div>
+    <div class="status" id="n2Status"></div>
+    <div class="build-zone" id="n2Build" aria-label="Línea en construcción"></div>
+    <div class="pool" id="n2Pool" aria-label="Fichas disponibles"></div>
+    <section class="keys" id="n2Keys">
+      <button id="n2Clear">↺ Limpiar</button>
+      <button id="n2Check" style="background:#238636;border-color:#2ea043">✓ Comprobar</button>
+    </section>
   </section>
 
 </main>
@@ -144,10 +191,10 @@
 <script>
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const PROG_KEY = 'scanner_lego_progress_v1';
+const PROG_KEY = 'scanner_lego_progress_v2';
 
 const STAGES = [
-  { id: '01', title: 'Variables y Scanner', goal: 'Scanner, String, int, double, boolean y close()', ready: true },
+  { id: '01', title: 'Variables y Scanner', goal: 'N1 Guiado · N2 Constructor', ready: true },
   { id: '02', title: 'Condicionales', goal: 'if/else, operadores lógicos y switch', ready: false },
   { id: '03', title: 'Ciclos (for / while)', goal: 'Repetir órdenes y condición de salida', ready: false },
   { id: '04', title: 'Colecciones (List / Map)', goal: 'ArrayList, HashMap y List<Map>', ready: false },
@@ -155,31 +202,77 @@ const STAGES = [
   { id: '06', title: 'Flujo de App (Examen)', goal: 'Estado compartido y ciclo de vida', ready: false }
 ];
 
-let PROG = { String: false, int: false, double: false, boolean: false, close: false };
-try { PROG = { ...PROG, ...JSON.parse(localStorage.getItem(PROG_KEY) || '{}') }; } catch (e) {}
+let PROG = { n1: { String: false, int: false, double: false, boolean: false, close: false }, n2: [false, false, false, false, false] };
+try {
+  const old = JSON.parse(localStorage.getItem('scanner_lego_progress_v1') || 'null');
+  const saved = JSON.parse(localStorage.getItem(PROG_KEY) || 'null');
+  if (saved) PROG = { n1: { ...PROG.n1, ...(saved.n1 || {}) }, n2: saved.n2 || PROG.n2 };
+  else if (old) PROG.n1 = { ...PROG.n1, ...old };
+} catch (e) {}
 
-function markDone(k) {
-  if (PROG[k]) return;
-  PROG[k] = true;
+function saveProg() {
   try { localStorage.setItem(PROG_KEY, JSON.stringify(PROG)); } catch (e) {}
+}
+
+function n1Count() { return Object.values(PROG.n1).filter(Boolean).length; }
+function n2Count() { return PROG.n2.filter(Boolean).length; }
+
+function markN1(k) {
+  if (PROG.n1[k]) return;
+  PROG.n1[k] = true;
+  saveProg();
   renderMenu();
 }
 
+function markN2(i) {
+  if (PROG.n2[i]) return;
+  PROG.n2[i] = true;
+  saveProg();
+  renderMenu();
+}
+
+function showView(name) {
+  ['viewMenu', 'viewFlow', 'viewN2'].forEach(id => $('#' + id).classList.toggle('hide', id !== name));
+  if (name === 'viewMenu') renderMenu();
+}
+
 function renderMenu() {
-  const s1Done = Object.values(PROG).filter(Boolean).length;
-  const pct = Math.round((s1Done / (STAGES.length * 5)) * 100);
+  const c1 = n1Count(), c2 = n2Count(), s1Done = c1 + c2;
+  const n2Unlocked = c1 === 5;
+  const pct = Math.round((s1Done / (STAGES.length * 10)) * 100);
   $('#rmPct').textContent = pct + '%';
   $('#rmFill').style.width = pct + '%';
-  $('#rmTag').textContent = s1Done === 5 ? '✓ Etapa 01 dominada' : `Etapa 01 · ${s1Done}/5`;
-  $('#rmStartBtn').textContent = s1Done === 5 ? '↺ Repasar 01 · Variables y Scanner' : (s1Done > 0 ? '▶ Continuar 01 · Variables y Scanner' : '▶ Entrar a 01 · Variables y Scanner');
+  $('#rmTag').textContent = s1Done === 10 ? '✓ Etapa 01 dominada' : `Etapa 01 · ${s1Done}/10`;
+
+  const mainBtn = $('#rmStartBtn');
+  if (!n2Unlocked) {
+    mainBtn.textContent = c1 > 0 ? '▶ Continuar N1 · Guiado' : '▶ Entrar a N1 · Guiado';
+    mainBtn.onclick = openN1;
+  } else if (c2 < 5) {
+    mainBtn.textContent = c2 > 0 ? '▶ Continuar N2 · Constructor' : '▶ Subir a N2 · Constructor';
+    mainBtn.onclick = openN2;
+  } else {
+    mainBtn.textContent = '↺ Repasar N2 · Constructor';
+    mainBtn.onclick = openN2;
+  }
 
   $('#rmList').innerHTML = STAGES.map(st => {
     if (st.ready) {
-      return `<button class="rm-row open" id="openStage01">
-        <span class="rm-num">${s1Done === 5 ? '✓' : st.id}</span>
-        <span class="rm-info"><div class="rm-title">${st.title}</div><div class="rm-goal">${st.goal}</div></span>
-        <span class="rm-right">${s1Done}/5 →</span>
-      </button>`;
+      return `<div class="rm-card">
+        <div class="rm-row">
+          <span class="rm-num">${s1Done === 10 ? '✓' : st.id}</span>
+          <span class="rm-info"><div class="rm-title">${st.title}</div><div class="rm-goal">${st.goal}</div></span>
+          <span class="rm-right">${s1Done}/10</span>
+        </div>
+        <div class="lvl-row">
+          <button class="lvl-btn ${c1 === 5 ? 'done' : 'ready'}" id="btnGoN1">
+            <span>N1 · Guiado</span><span>${c1}/5</span>
+          </button>
+          <button class="lvl-btn ${c2 === 5 ? 'done' : (n2Unlocked ? 'ready' : '')}" id="btnGoN2" ${n2Unlocked ? '' : 'disabled'}>
+            <span>${n2Unlocked ? '🧱' : '🔒'} N2 · Constructor</span><span>${c2}/5</span>
+          </button>
+        </div>
+      </div>`;
     }
     return `<div class="rm-row locked">
       <span class="rm-num">${st.id}</span>
@@ -188,21 +281,11 @@ function renderMenu() {
     </div>`;
   }).join('');
 
-  $('#openStage01').onclick = openFlow;
+  $('#btnGoN1').onclick = openN1;
+  if (n2Unlocked) $('#btnGoN2').onclick = openN2;
 }
 
-function openMenu() {
-  $('#viewFlow').classList.add('hide');
-  $('#viewMenu').classList.remove('hide');
-  renderMenu();
-}
-
-function openFlow() {
-  $('#viewMenu').classList.add('hide');
-  $('#viewFlow').classList.remove('hide');
-  render();
-}
-
+/* ================= NIVEL 1: GUIADO ================= */
 const VISIT = [
   {
     ctx: '1/4 · El cliente pide su plato',
@@ -246,16 +329,12 @@ const ctxTitle = $('#ctxTitle'), ctxOrder = $('#ctxOrder');
 const cur = () => VISIT[ci];
 const L = (t, c = '') => `<span class="lego ${c}">${t}</span>`;
 
-function setStatus(msg, cls = '') {
-  statusEl.className = 'status ' + cls;
-  statusEl.innerHTML = msg;
-}
+function setStatus(msg, cls = '') { statusEl.className = 'status ' + cls; statusEl.innerHTML = msg; }
 
 function renderLegos() {
   const r1 = [L('Scanner', 'cls'), L(wName, wName === '?' ? '' : 'var')];
   if (hired) { r1.push(L('=')); r1.push(L('new Scanner(', 'kw')); r1.push(L('System.in', 'src')); r1.push(L(');')); }
   $('#rowHire').innerHTML = r1.join('');
-
   const r2 = [];
   if (varType !== '?') {
     r2.push(L(varType, 'cls')); r2.push(L(varName, 'var')); r2.push(L('='));
@@ -263,79 +342,8 @@ function renderLegos() {
     else r2.push(L('¿qué método usa?'));
   }
   $('#rowVar').innerHTML = r2.join('');
-
-  $('#rowProc').innerHTML = processed
-    ? [L('System.out.println(', 'out'), L(`"${cur().outCode}`, 'src'), L(');')].join('')
-    : '';
-
+  $('#rowProc').innerHTML = processed ? [L('System.out.println(', 'out'), L(`"${cur().outCode}`, 'src'), L(');')].join('') : '';
   $('#rowClose').innerHTML = closed ? L(`${wName}.close();`, 'kw') : '';
-}
-
-function render() {
-  ctxOrder.textContent = `${Math.min(ci + (processed ? 1 : 0), VISIT.length)} / ${VISIT.length}`;
-  renderLegos();
-
-  if (phase === 'name') {
-    stepLbl.textContent = 'CONTRATAR';
-    ctxTitle.textContent = '🍽️ Tu restaurante abrió · la cocina no oye al cliente';
-    setStatus('Tienes un restaurante, pero la cocina no puede escuchar al cliente sola. <b>Necesitas un mesero (<code>Scanner</code>)</b>: ¿qué nombre le pondrás?');
-    setButtons([
-      { label: 'mesero', key: '1', fn: () => pickName('mesero') },
-      { label: 'sc', key: '2', fn: () => pickName('sc') },
-      { label: 'lector', key: '3', fn: () => pickName('lector') },
-      { label: 'caja', key: '4', fn: () => pickName('caja') }
-    ]);
-  } else if (phase === 'hire') {
-    stepLbl.textContent = 'CONECTAR';
-    ctxTitle.textContent = `🧑‍🍳 Puesto reservado para "${wName}"`;
-    setStatus(`Ya elegiste el nombre <code>${wName}</code>, pero aún no existe un mesero real. <b>Contrátalo y conéctalo a la voz del cliente (<code>System.in</code>)</b>:`);
-    setButtons([{ label: '= new Scanner(System.in);', key: '1', cls: 'primary', fn: doHire }]);
-  } else if (phase === 'type') {
-    const c = cur();
-    stepLbl.textContent = 'TIPO DE DATO';
-    ctxTitle.textContent = `🧾 ${c.ctx}`;
-    setStatus(c.ask);
-    setButtons([
-      { label: `String ${c.varName}`, key: '1', fn: () => pickType('String') },
-      { label: `int ${c.varName}`, key: '2', fn: () => pickType('int') },
-      { label: `double ${c.varName}`, key: '3', fn: () => pickType('double') },
-      { label: `boolean ${c.varName}`, key: '4', fn: () => pickType('boolean') }
-    ]);
-  } else if (phase === 'method') {
-    const c = cur();
-    stepLbl.textContent = 'EXTRAER DATO';
-    ctxTitle.textContent = `🧾 ${c.ctx}`;
-    setStatus(`Ya tienes la caja <code>${varType} ${varName}</code>. Ahora dile a <code>${wName}</code> con qué método traer el dato del cliente:`);
-    setButtons([
-      { label: `${wName}.nextLine();`, key: '1', fn: () => pickMethod('nextLine') },
-      { label: `${wName}.nextInt();`, key: '2', fn: () => pickMethod('nextInt') },
-      { label: `${wName}.nextDouble();`, key: '3', fn: () => pickMethod('nextDouble') },
-      { label: `${wName}.nextBoolean();`, key: '4', fn: () => pickMethod('nextBoolean') }
-    ]);
-  } else if (phase === 'process') {
-    const c = cur();
-    stepLbl.textContent = 'PROCESAR';
-    ctxTitle.textContent = `🍳 Cocina recibió ${varName} = ${gotVal}`;
-    setStatus(`La cocina ya tiene <code>${varName} = ${gotVal}</code>. Confirma la orden en pantalla (<code>System.out</code>):`, 'ok');
-    setButtons([{ label: `System.out.println("${c.outCode});`, key: '1', cls: 'primary', fn: doProcess }]);
-  } else if (phase === 'afterOrder') {
-    const c = cur();
-    const hasMore = ci + 1 < VISIT.length;
-    stepLbl.textContent = 'LISTO';
-    setStatus(`✅ Salida en pantalla: <code>${c.outShow}</code>.`, 'ok');
-    setButtons(hasMore
-      ? [{ label: 'Siguiente parte del pedido →', key: 'N', cls: 'primary', fn: nextPart }]
-      : [{ label: `Cerrar turno: ${wName}.close();`, key: 'C', cls: 'primary', fn: doClose }]
-    );
-  } else if (phase === 'done') {
-    stepLbl.textContent = 'COMPLETADO';
-    ctxTitle.textContent = '🏆 Etapa 01 completada';
-    setStatus(`💤 <code>${wName}.close();</code> liberó al mesero. Progreso guardado en tu ruta.`, 'ok');
-    setButtons([
-      { label: '← Ver mi progreso en la Ruta', key: 'M', cls: 'primary', fn: openMenu },
-      { label: 'Repetir Etapa 01', key: 'R', fn: reset }
-    ]);
-  }
 }
 
 let activeHandlers = {};
@@ -352,69 +360,227 @@ function setButtons(list) {
   });
 }
 
-function pickName(n) { wName = n; phase = 'hire'; render(); }
-
-async function doHire() {
-  busy = true; hired = true; renderLegos();
-  setStatus(`✅ ¡Listo! <code>${wName}</code> ya está contratado y escuchando al cliente.`, 'ok');
-  await wait(450);
-  busy = false; phase = 'type'; render();
+function renderN1() {
+  ctxOrder.textContent = `${Math.min(ci + (processed ? 1 : 0), VISIT.length)} / ${VISIT.length}`;
+  renderLegos();
+  if (phase === 'name') {
+    stepLbl.textContent = 'CONTRATAR';
+    ctxTitle.textContent = '🍽️ Tu restaurante abrió · la cocina no oye al cliente';
+    setStatus('Tienes un restaurante, pero la cocina no puede escuchar al cliente sola. <b>Necesitas un mesero (<code>Scanner</code>)</b>: ¿qué nombre le pondrás?');
+    setButtons([
+      { label: 'mesero', key: '1', fn: () => { wName = 'mesero'; phase = 'hire'; renderN1(); } },
+      { label: 'sc', key: '2', fn: () => { wName = 'sc'; phase = 'hire'; renderN1(); } },
+      { label: 'lector', key: '3', fn: () => { wName = 'lector'; phase = 'hire'; renderN1(); } },
+      { label: 'caja', key: '4', fn: () => { wName = 'caja'; phase = 'hire'; renderN1(); } }
+    ]);
+  } else if (phase === 'hire') {
+    stepLbl.textContent = 'CONECTAR';
+    ctxTitle.textContent = `🧑‍🍳 Puesto reservado para "${wName}"`;
+    setStatus(`Ya elegiste el nombre <code>${wName}</code>, pero aún no existe un mesero real. <b>Contrátalo y conéctalo a la voz del cliente (<code>System.in</code>)</b>:`);
+    setButtons([{ label: '= new Scanner(System.in);', key: '1', cls: 'primary', fn: async () => {
+      busy = true; hired = true; renderLegos();
+      setStatus(`✅ ¡Listo! <code>${wName}</code> ya está contratado y escuchando.`, 'ok');
+      await wait(420); busy = false; phase = 'type'; renderN1();
+    }}]);
+  } else if (phase === 'type') {
+    const c = cur();
+    stepLbl.textContent = 'TIPO DE DATO'; ctxTitle.textContent = `🧾 ${c.ctx}`; setStatus(c.ask);
+    setButtons(['String', 'int', 'double', 'boolean'].map((t, i) => ({
+      label: `${t} ${c.varName}`, key: String(i + 1), fn: () => {
+        if (t !== c.type) { setStatus(`❌ ${c.wrongType[t]}`, 'err'); return; }
+        varType = t; varName = c.varName; phase = 'method'; renderN1();
+      }
+    })));
+  } else if (phase === 'method') {
+    const c = cur();
+    stepLbl.textContent = 'EXTRAER DATO'; ctxTitle.textContent = `🧾 ${c.ctx}`;
+    setStatus(`Ya tienes <code>${varType} ${varName}</code>. ¿Con qué método trae <code>${wName}</code> el dato?`);
+    setButtons(['nextLine', 'nextInt', 'nextDouble', 'nextBoolean'].map((m, i) => ({
+      label: `${wName}.${m}();`, key: String(i + 1), fn: async () => {
+        if (m !== c.method) { setStatus(`❌ <code>${m}()</code> no encaja con <code>${varType}</code>. ${c.wrongMethod}`, 'err'); return; }
+        busy = true; setStatus(`🚶 <code>${wName}</code> trae <code>${c.val}</code>…`);
+        await wait(360); gotVal = c.val; busy = false; phase = 'process'; renderN1();
+      }
+    })));
+  } else if (phase === 'process') {
+    const c = cur();
+    stepLbl.textContent = 'PROCESAR'; ctxTitle.textContent = `🍳 Cocina recibió ${varName} = ${gotVal}`;
+    setStatus(`La cocina ya tiene <code>${varName} = ${gotVal}</code>. Confirma la orden en pantalla:`, 'ok');
+    setButtons([{ label: `System.out.println("${c.outCode});`, key: '1', cls: 'primary', fn: () => {
+      processed = true; markN1(c.type); phase = 'afterOrder'; renderN1();
+    }}]);
+  } else if (phase === 'afterOrder') {
+    const c = cur(), hasMore = ci + 1 < VISIT.length;
+    stepLbl.textContent = 'LISTO'; setStatus(`✅ Salida: <code>${c.outShow}</code>.`, 'ok');
+    setButtons(hasMore
+      ? [{ label: 'Siguiente parte del pedido →', key: 'N', cls: 'primary', fn: () => { ci++; varType = '?'; varName = '?'; gotVal = null; processed = false; phase = 'type'; renderN1(); } }]
+      : [{ label: `Cerrar turno: ${wName}.close();`, key: 'C', cls: 'primary', fn: () => { closed = true; markN1('close'); phase = 'done'; renderN1(); } }]
+    );
+  } else if (phase === 'done') {
+    stepLbl.textContent = 'COMPLETADO'; ctxTitle.textContent = '🏆 Nivel 1 completado · N2 desbloqueado';
+    setStatus(`💤 <code>${wName}.close();</code> listo. Ahora prueba el <b>Nivel 2 · Constructor</b> sin pistas.`, 'ok');
+    setButtons([
+      { label: '🧱 Subir a Nivel 2 · Constructor →', key: 'N', cls: 'primary', fn: openN2 },
+      { label: '← Volver a la Ruta', key: 'M', fn: () => showView('viewMenu') },
+      { label: 'Repetir N1', key: 'R', fn: resetN1 }
+    ]);
+  }
 }
 
-function pickType(t) {
-  const c = cur();
-  if (t !== c.type) { setStatus(`❌ ${c.wrongType[t]}`, 'err'); return; }
-  varType = t; varName = c.varName; phase = 'method'; render();
-}
-
-async function pickMethod(m) {
-  const c = cur();
-  if (m !== c.method) { setStatus(`❌ <code>${m}()</code> no encaja con <code>${varType}</code>. ${c.wrongMethod}`, 'err'); return; }
-  busy = true;
-  setStatus(`🚶 <code>${wName}</code> trae <code>${c.val}</code> y lo guarda en <code>${varName}</code>…`);
-  await wait(400);
-  gotVal = c.val; busy = false; phase = 'process'; render();
-}
-
-function doProcess() {
-  processed = true;
-  markDone(cur().type);
-  phase = 'afterOrder';
-  render();
-}
-
-function nextPart() {
-  ci++; varType = '?'; varName = '?'; gotVal = null; processed = false;
-  phase = 'type'; render();
-}
-
-function doClose() {
-  closed = true;
-  markDone('close');
-  phase = 'done';
-  render();
-}
-
-function reset() {
+function resetN1() {
   ci = 0; phase = 'name'; busy = false;
   wName = '?'; hired = false; varType = '?'; varName = '?'; gotVal = null; processed = false; closed = false;
-  render();
+  renderN1();
 }
 
-$('#rmStartBtn').onclick = openFlow;
-$('#backMenuBtn').onclick = openMenu;
+function openN1() { showView('viewFlow'); renderN1(); }
 
-addEventListener('keydown', e => {
-  if (!$('#viewMenu').classList.contains('hide')) {
-    if (e.key === 'Enter') openFlow();
+/* ================= NIVEL 2: CONSTRUCTOR (FICHAS MEZCLADAS) ================= */
+const N2_TASKS = [
+  {
+    prompt: 'Tu restaurante acaba de abrir. <b>Contrata un <code>Scanner</code> llamado <code>sc</code></b> conectado al teclado:',
+    ans: ['Scanner', 'sc', '=', 'new Scanner(', 'System.in', ');'],
+    traps: ['System.out', 'String', 'Scanner(']
+  },
+  {
+    prompt: 'El cliente pide <code>pizza</code>. <b>Declara <code>plato</code> y léelo con <code>sc</code></b>:',
+    ans: ['String', 'plato', '=', 'sc.nextLine()', ';'],
+    traps: ['int', 'sc.nextInt()', 'double']
+  },
+  {
+    prompt: 'El cliente pide <code>3</code> porciones. <b>Declara <code>porciones</code> y léelo con <code>sc</code></b>:',
+    ans: ['int', 'porciones', '=', 'sc.nextInt()', ';'],
+    traps: ['String', 'sc.nextDouble()', 'sc.nextLine()']
+  },
+  {
+    prompt: 'El cliente deja <code>4.50</code> de propina. <b>Declara <code>propina</code> y léelo con <code>sc</code></b>:',
+    ans: ['double', 'propina', '=', 'sc.nextDouble()', ';'],
+    traps: ['int', 'sc.nextInt()', 'boolean']
+  },
+  {
+    prompt: 'El cliente responde <code>true</code> (para llevar). <b>Declara <code>paraLlevar</code> y léelo con <code>sc</code></b>:',
+    ans: ['boolean', 'paraLlevar', '=', 'sc.nextBoolean()', ';'],
+    traps: ['String', 'sc.nextLine()', 'int']
+  }
+];
+
+let n2i = 0, n2PoolArr = [], n2Picked = [], n2Solved = false;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function setN2Status(msg, cls = '') { const el = $('#n2Status'); el.className = 'status ' + cls; el.innerHTML = msg; }
+
+function loadN2Task() {
+  const t = N2_TASKS[n2i];
+  n2Solved = false;
+  n2Picked = [];
+  n2PoolArr = shuffle([...t.ans, ...t.traps]).map((txt, idx) => ({ id: idx, txt }));
+  $('#n2Lbl').textContent = `RETO ${n2i + 1} / ${N2_TASKS.length}`;
+  $('#n2Score').textContent = `${n2Count()} / ${N2_TASKS.length}`;
+  $('#n2Build').className = 'build-zone';
+  setN2Status(t.prompt);
+  renderN2Zones();
+  renderN2Buttons();
+}
+
+function renderN2Zones() {
+  const build = $('#n2Build');
+  if (!n2Picked.length) {
+    build.innerHTML = '<span class="build-hint">Toca las fichas abajo en el orden correcto…</span>';
+  } else {
+    build.innerHTML = '';
+    n2Picked.forEach((item, pos) => {
+      const b = document.createElement('button');
+      b.className = 'tok-btn placed';
+      b.textContent = item.txt;
+      b.title = 'Toca para quitar';
+      b.onclick = () => {
+        if (n2Solved) return;
+        n2Picked.splice(pos, 1);
+        build.className = 'build-zone';
+        renderN2Zones();
+      };
+      build.appendChild(b);
+    });
+  }
+
+  const usedIds = new Set(n2Picked.map(x => x.id));
+  const pool = $('#n2Pool');
+  pool.innerHTML = '';
+  n2PoolArr.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'tok-btn' + (usedIds.has(item.id) ? ' used' : '');
+    b.textContent = item.txt;
+    b.onclick = () => {
+      if (n2Solved || usedIds.has(item.id)) return;
+      n2Picked.push(item);
+      build.className = 'build-zone';
+      renderN2Zones();
+    };
+    pool.appendChild(b);
+  });
+}
+
+function renderN2Buttons() {
+  const k = $('#n2Keys');
+  if (!n2Solved) {
+    k.innerHTML = '<button id="n2Clear">↺ Limpiar</button><button id="n2Check" style="background:#238636;border-color:#2ea043">✓ Comprobar</button>';
+    $('#n2Clear').onclick = () => { n2Picked = []; $('#n2Build').className = 'build-zone'; renderN2Zones(); };
+    $('#n2Check').onclick = checkN2;
+  } else if (n2i + 1 < N2_TASKS.length) {
+    k.innerHTML = '<button class="primary" id="n2Next">Siguiente reto →</button>';
+    $('#n2Next').onclick = () => { n2i++; loadN2Task(); };
+  } else {
+    k.innerHTML = '<button class="primary" id="n2DoneMenu">🏆 Ver progreso en la Ruta</button>';
+    $('#n2DoneMenu').onclick = () => showView('viewMenu');
+  }
+}
+
+function checkN2() {
+  const ans = N2_TASKS[n2i].ans;
+  const got = n2Picked.map(x => x.txt);
+  if (got.length !== ans.length) {
+    $('#n2Build').className = 'build-zone err';
+    setN2Status(`❌ Te faltan o sobran bloques: esta línea lleva exactamente <b>${ans.length} piezas</b> (pusiste ${got.length}). Toca cualquier ficha colocada para quitarla.`, 'err');
     return;
   }
-  const fn = activeHandlers[e.key.toLowerCase()];
-  if (fn && !busy) fn();
+  const badIdx = ans.findIndex((tok, i) => got[i] !== tok);
+  if (badIdx !== -1) {
+    $('#n2Build').className = 'build-zone err';
+    setN2Status(`❌ Revisa la pieza #${badIdx + 1} (<code>${got[badIdx]}</code>): no encaja ahí. Toca la ficha para quitarla e inténtalo de nuevo.`, 'err');
+    return;
+  }
+  n2Solved = true;
+  markN2(n2i);
+  $('#n2Score').textContent = `${n2Count()} / ${N2_TASKS.length}`;
+  $('#n2Build').className = 'build-zone ok';
+  setN2Status(`✅ <b>¡Exacto!</b> Armaste <code>${ans.join(' ')}</code> sin pistas.`, 'ok');
+  renderN2Buttons();
+}
+
+function openN2() {
+  n2i = PROG.n2.findIndex(v => !v);
+  if (n2i === -1) n2i = 0;
+  showView('viewN2');
+  loadN2Task();
+}
+
+$('#backMenuBtn').onclick = () => showView('viewMenu');
+$('#backMenuN2').onclick = () => showView('viewMenu');
+
+addEventListener('keydown', e => {
+  if (!$('#viewFlow').classList.contains('hide')) {
+    const fn = activeHandlers[e.key.toLowerCase()];
+    if (fn && !busy) fn();
+  }
 });
 
-reset();
-openMenu();
+resetN1();
+showView('viewMenu');
 </script>
 </body>
 </html>
