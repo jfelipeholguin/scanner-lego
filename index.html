@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#111318">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Scanner Lego — Paso a paso tangible</title>
+<title>Scanner Lego — Lógica Coherente</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{
@@ -17,13 +17,14 @@
   .bar b{color:#f0f6fc}
 
   .status{
-    font-size:14px;padding:10px 12px;border-radius:10px;
-    background:#161b22;border:1px solid #30363d;color:#c9d1d9;min-height:44px;line-height:1.35;
+    font-size:14px;padding:12px 13px;border-radius:10px;
+    background:#161b22;border:1px solid #30363d;color:#c9d1d9;min-height:48px;line-height:1.4;
   }
   .status.ok{border-color:#238636;color:#7ee787}
   .status.err{border-color:#da3633;color:#ffa198}
+  .status code{font-family:monospace;background:#0d1117;padding:1px 5px;border-radius:5px;color:#79c0ff}
 
-  .legos{display:flex;flex-direction:column;gap:7px;background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:11px}
+  .legos{display:flex;flex-direction:column;gap:7px;background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:12px}
   .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:28px}
   .lego{
     font-family:monospace;font-size:13px;font-weight:700;
@@ -55,7 +56,7 @@
 <body>
 <main class="app">
   <div class="bar">
-    <span><b>Scanner Lego</b> · paso a paso</span>
+    <span><b>Scanner Lego</b> · lógica coherente</span>
     <span id="stepLbl">PASO 1 / 5</span>
   </div>
 
@@ -73,14 +74,43 @@
 <script>
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const ORDERS = [25, 4, 12, 8, 99];
 
-let step = 1, oi = 0, busy = false;
-let wName = '?', varName = '?', hired = false, gotVal = null, processed = false;
+const CASES = [
+  {
+    scene: 'Llega un cliente a la cocina y pide <code>pizza</code>.',
+    type: 'String', varName: 'orden', val: '"pizza"', method: 'nextLine',
+    outLabel: 'Preparando: pizza',
+    wrongType: { int: '<code>int</code> solo guarda números enteros, no texto como "pizza".', double: '<code>double</code> es para decimales, no texto.', boolean: '<code>boolean</code> solo guarda true o false.' },
+    wrongMethod: 'Para guardar texto en un <code>String</code> usa <code>nextLine()</code>.'
+  },
+  {
+    scene: 'El cliente dice: quiero <code>3</code> empanadas.',
+    type: 'int', varName: 'cantidad', val: '3', method: 'nextInt',
+    outLabel: 'Preparando 3 empanadas',
+    wrongType: { String: '<code>3</code> es una cantidad numérica exacta: usa <code>int</code> para poder contarla.', double: 'No hay 3.5 empanadas; para enteros exactos usa <code>int</code>.', boolean: '<code>boolean</code> solo guarda true o false.' },
+    wrongMethod: 'Para leer un número entero (<code>int</code>) usa <code>nextInt()</code>.'
+  },
+  {
+    scene: 'El cliente deja una propina de <code>4.50</code> dólares.',
+    type: 'double', varName: 'propina', val: '4.50', method: 'nextDouble',
+    outLabel: 'Propina recibida: $4.50',
+    wrongType: { int: '<code>int</code> cortaría los centavos (.50); necesitas decimales (<code>double</code>).', String: 'Si lo guardas como texto no podrás sumarlo después: usa <code>double</code>.', boolean: '<code>boolean</code> solo guarda true o false.' },
+    wrongMethod: 'Para leer un número con decimales (<code>double</code>) usa <code>nextDouble()</code>.'
+  },
+  {
+    scene: 'El mesero pregunta: ¿para llevar? El cliente responde <code>true</code>.',
+    type: 'boolean', varName: 'paraLlevar', val: 'true', method: 'nextBoolean',
+    outLabel: 'Para llevar: true',
+    wrongType: { String: '<code>true</code> es un sí/no lógico: en Java eso es <code>boolean</code>.', int: '<code>int</code> es para números, no para verdadero/falso.', double: '<code>double</code> es para decimales.' },
+    wrongMethod: 'Para leer un <code>boolean</code> (true/false) usa <code>nextBoolean()</code>.'
+  }
+];
+
+let step = 1, ci = 0, busy = false;
+let wName = '?', hired = false, varType = '?', varName = '?', gotVal = null, processed = false;
 
 const statusEl = $('#status'), keysEl = $('#keys'), stepLbl = $('#stepLbl');
-
-const curNum = () => ORDERS[oi % ORDERS.length];
+const cur = () => CASES[ci % CASES.length];
 const L = (t, c = '') => `<span class="lego ${c}">${t}</span>`;
 
 function setStatus(msg, cls = '') {
@@ -97,16 +127,16 @@ function renderLegos() {
   if (hired) {
     r1.push(L('=')); r1.push(L('new Scanner(', 'kw')); r1.push(L('System.in', 'src')); r1.push(L(');'));
   }
-  if (varName !== '?') {
-    r2.push(L('int', 'cls')); r2.push(L(varName, 'var')); r2.push(L('='));
+  if (varType !== '?') {
+    r2.push(L(varType, 'cls')); r2.push(L(varName, 'var')); r2.push(L('='));
     if (gotVal !== null) {
-      r2.push(L(`${wName}.nextInt()`, 'kw')); r2.push(L(';')); r2.push(L(`// ${gotVal}`, 'src'));
+      r2.push(L(`${wName}.${cur().method}()`, 'kw')); r2.push(L(';')); r2.push(L(`// ${gotVal}`, 'src'));
     } else {
-      r2.push(L('¿cómo lo recoge?', ''));
+      r2.push(L('¿qué método usa?', ''));
     }
   }
   if (processed) {
-    r3.push(L('System.out.println(', 'out')); r3.push(L(`"Orden: " + ${varName}`, 'src')); r3.push(L(');'));
+    r3.push(L('System.out.println(', 'out')); r3.push(L(`"${cur().outLabel}"`, 'src')); r3.push(L(');'));
   }
   $('#rowHire').innerHTML = r1.join('') || L('sin Scanner todavía…');
   $('#rowVar').innerHTML = r2.join('');
@@ -114,6 +144,7 @@ function renderLegos() {
 }
 
 function renderStep() {
+  const c = cur();
   stepLbl.textContent = `PASO ${step} / 5`;
   renderLegos();
 
@@ -126,35 +157,30 @@ function renderStep() {
       { label: 'caja', key: '4', fn: () => pickName('caja') }
     ]);
   } else if (step === 2) {
-    setStatus(`<b>2.</b> Ya se llama <code>${wName}</code>. Ahora contrátalo de verdad y conéctalo al teclado:`);
+    setStatus(`<b>2.</b> Ya se llama <code>${wName}</code>. Contrátalo de verdad y conéctalo al teclado:`);
     setButtons([
       { label: '= new Scanner(System.in);', key: '1', cls: 'primary', fn: doHire }
     ]);
   } else if (step === 3) {
-    setStatus(`<b>3.</b> El cliente dice <code>${curNum()}</code>. Declara una variable para guardar ese número:`);
+    setStatus(`<b>3.</b> ${c.scene} ¿Qué tipo de variable es coherente declarar?`);
     setButtons([
-      { label: 'int mesa', key: '1', fn: () => pickVar('mesa') },
-      { label: 'int platos', key: '2', fn: () => pickVar('platos') },
-      { label: 'int orden', key: '3', fn: () => pickVar('orden') },
-      { label: 'int edad', key: '4', fn: () => pickVar('edad') }
+      { label: `String ${c.varName}`, key: '1', fn: () => pickType('String') },
+      { label: `int ${c.varName}`, key: '2', fn: () => pickType('int') },
+      { label: `double ${c.varName}`, key: '3', fn: () => pickType('double') },
+      { label: `boolean ${c.varName}`, key: '4', fn: () => pickType('boolean') }
     ]);
   } else if (step === 4) {
-    setStatus(`<b>4.</b> Haz que <code>${wName}</code> recoja el número del cliente para <code>${varName}</code>:`);
+    setStatus(`<b>4.</b> Tienes <code>${varType} ${varName}</code>. ¿Cómo recoge <code>${wName}</code> ese dato?`);
     setButtons([
-      { label: `${wName}.nextInt();`, key: '1', fn: () => pickMethod('nextInt') },
-      { label: `${wName}.nextLine();`, key: '2', fn: () => pickMethod('nextLine') },
-      { label: `${wName}.nextBoolean();`, key: '3', fn: () => pickMethod('nextBoolean') },
-      { label: `${wName}.close();`, key: '4', fn: () => pickMethod('close') }
+      { label: `${wName}.nextLine();`, key: '1', fn: () => pickMethod('nextLine') },
+      { label: `${wName}.nextInt();`, key: '2', fn: () => pickMethod('nextInt') },
+      { label: `${wName}.nextDouble();`, key: '3', fn: () => pickMethod('nextDouble') },
+      { label: `${wName}.nextBoolean();`, key: '4', fn: () => pickMethod('nextBoolean') }
     ]);
   } else if (step === 5) {
-    setStatus(`<b>5.</b> La cocina ya tiene <code>${varName} = ${gotVal}</code>. ¡Procesa la orden!`, 'ok');
+    setStatus(`<b>5.</b> La cocina guardó <code>${varName} = ${gotVal}</code>. ¡Procesa la orden!`, 'ok');
     setButtons([
-      { label: `System.out.println("Orden: " + ${varName});`, key: '1', cls: 'primary', fn: doProcess }
-    ]);
-  } else {
-    setButtons([
-      { label: 'Otro cliente', key: 'N', cls: 'primary', fn: nextOrder },
-      { label: 'Reiniciar', key: 'R', cls: 'span2', fn: reset }
+      { label: `System.out.println("${c.outLabel}");`, key: '1', cls: 'primary', fn: doProcess }
     ]);
   }
 }
@@ -183,57 +209,63 @@ async function doHire() {
   busy = true;
   hired = true;
   renderLegos();
-  setStatus(`✅ ¡Contratado! <code>${wName}</code> ya conecta al cliente con la cocina.`, 'ok');
+  setStatus(`✅ ¡Contratado! <code>${wName}</code> ya escucha al cliente.`, 'ok');
   await wait(450);
   busy = false;
   step = 3;
   renderStep();
 }
 
-function pickVar(v) {
-  varName = v;
+function pickType(t) {
+  const c = cur();
+  if (t !== c.type) {
+    setStatus(`❌ ${c.wrongType[t]}`, 'err');
+    return;
+  }
+  varType = t;
+  varName = c.varName;
   step = 4;
   renderStep();
 }
 
 async function pickMethod(m) {
-  if (m !== 'nextInt') {
-    setStatus(`❌ <code>${m}()</code> no sirve aquí: el cliente dijo un número entero (<code>${curNum()}</code>). Prueba con <code>nextInt()</code>.`, 'err');
+  const c = cur();
+  if (m !== c.method) {
+    setStatus(`❌ <code>${m}()</code> no coincide con <code>${varType}</code>. ${c.wrongMethod}`, 'err');
     return;
   }
   busy = true;
-  const val = curNum();
-  setStatus(`🚶 <code>${wName}</code> recoge <code>${val}</code> del cliente y lo guarda en <code>${varName}</code>…`);
+  setStatus(`🚶 <code>${wName}</code> recoge <code>${c.val}</code> y lo guarda en <code>${varName}</code>…`);
   await wait(450);
-
-  gotVal = val;
+  gotVal = c.val;
   busy = false;
   step = 5;
   renderStep();
 }
 
 function doProcess() {
+  const c = cur();
   processed = true;
   renderLegos();
-  setStatus(`🍳 <b>¡Orden procesada!</b> Salida: <code>Orden: ${gotVal}</code>. Ya entendiste todo el ciclo de <code>Scanner</code>.`, 'ok');
+  setStatus(`🍳 <b>¡Coherente y procesado!</b> Salida: <code>${c.outLabel}</code>.`, 'ok');
   step = 6;
   stepLbl.textContent = 'COMPLETADO';
   setButtons([
-    { label: 'Otro cliente', key: 'N', fn: nextOrder },
-    { label: 'Reiniciar', key: 'R', fn: reset }
+    { label: 'Siguiente orden', key: 'N', cls: 'primary', fn: nextOrder },
+    { label: 'Reiniciar', key: 'R', cls: 'span2', fn: reset }
   ]);
 }
 
 function nextOrder() {
-  oi++;
-  varName = '?'; gotVal = null; processed = false;
+  ci++;
+  varType = '?'; varName = '?'; gotVal = null; processed = false;
   step = 3;
   renderStep();
 }
 
 function reset() {
-  oi = 0; step = 1; busy = false;
-  wName = '?'; varName = '?'; hired = false; gotVal = null; processed = false;
+  ci = 0; step = 1; busy = false;
+  wName = '?'; hired = false; varType = '?'; varName = '?'; gotVal = null; processed = false;
   renderStep();
 }
 
