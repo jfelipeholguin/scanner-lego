@@ -264,14 +264,14 @@ const COURSES = {
     { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · DECIMAL · PRIMARY KEY', ready: true },
     { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · AND · ORDER BY · LIMIT', ready: true },
     { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: true },
-    { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN', ready: false },
+    { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN · IS NULL', ready: true },
     { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: false },
     { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
   ]
 };
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03'];
+const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03', 'sql-04'];
 let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
   const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
@@ -729,6 +729,63 @@ const N1_GUIDED = {
         { lbl: 'INSERT INTO ordenes WHERE id = 1;', err: '<code>INSERT</code> no sirve para previsualizar qué vas a borrar.' }
       ]
     }
+  ],
+  'sql-04': [
+    {
+      ctx: '1/5 · Clave foránea (REFERENCES)',
+      ask: 'Ahora tienes la tabla <code>clientes(id, nombre)</code>. ¿Cómo enlazas <code>cliente_id</code> en <code>ordenes</code> para que solo acepte clientes reales?',
+      legos: () => [L('cliente_id', 'var'), L('INT', 'cls'), L('REFERENCES clientes(id)', 'kw')],
+      opts: [
+        { lbl: 'cliente_id INT REFERENCES clientes(id)', ok: true },
+        { lbl: 'cliente_id INT PRIMARY KEY', err: '<code>PRIMARY KEY</code> identifica la orden, no la conecta con <code>clientes</code>.' },
+        { lbl: 'cliente_id VARCHAR(60)', err: 'Debe ser del mismo tipo que <code>clientes.id</code> (<code>INT</code>) y referenciarlo.' },
+        { lbl: 'JOIN clientes(id)', err: '<code>JOIN</code> se usa al consultar (<code>SELECT</code>), no al definir la columna.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Unir órdenes con sus clientes (INNER JOIN)',
+      ask: 'Quieres ver el <code>plato</code> de cada orden junto al <code>nombre</code> de su cliente (solo coincidencias):',
+      legos: () => [L('FROM ordenes o', 'var'), L('INNER JOIN clientes c', 'kw'), L('ON o.cliente_id = c.id;', 'src')],
+      opts: [
+        { lbl: 'INNER JOIN clientes c ON o.cliente_id = c.id;', ok: true },
+        { lbl: 'INNER JOIN clientes c WHERE o.cliente_id = c.id;', err: 'La condición que une ambas tablas en un <code>JOIN</code> va con <code>ON</code>, no con <code>WHERE</code>.' },
+        { lbl: 'MERGE clientes c ON o.cliente_id = c.id;', err: 'En SQL las tablas se unen con <code>JOIN</code>, no con <code>MERGE</code>.' },
+        { lbl: 'INNER JOIN clientes c;', err: 'Sin <code>ON</code> harías un producto cartesiano mezclando todas las filas.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Incluir clientes sin órdenes (LEFT JOIN)',
+      ask: 'Quieres listar a <b>todos los clientes</b>, incluso los que todavía no han hecho ninguna orden:',
+      legos: () => [L('FROM clientes c', 'var'), L('LEFT JOIN ordenes o', 'kw'), L('ON c.id = o.cliente_id;', 'src')],
+      opts: [
+        { lbl: 'LEFT JOIN ordenes o ON c.id = o.cliente_id;', ok: true },
+        { lbl: 'INNER JOIN ordenes o ON c.id = o.cliente_id;', err: '<code>INNER JOIN</code> oculta a los clientes que no tienen órdenes.' },
+        { lbl: 'ONLY JOIN ordenes o ON c.id = o.cliente_id;', err: '<code>ONLY JOIN</code> no existe en SQL; usa <code>LEFT JOIN</code>.' },
+        { lbl: 'LEFT JOIN ordenes o;', err: 'Siempre necesitas <code>ON c.id = o.cliente_id</code> para emparejarlos.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Clientes que NO han pedido nada (IS NULL)',
+      ask: 'Tras hacer <code>LEFT JOIN ordenes o</code>, ¿cómo filtras solo a los clientes cuya orden quedó vacía (nula)?',
+      legos: () => [L('WHERE', 'cls'), L('o.id IS NULL;', 'src')],
+      opts: [
+        { lbl: 'WHERE o.id IS NULL;', ok: true },
+        { lbl: 'WHERE o.id = NULL;', err: 'En SQL <code>= NULL</code> nunca es verdadero; siempre debes usar <code>IS NULL</code>.' },
+        { lbl: 'WHERE o.id == NULL;', err: 'En SQL no existe <code>==</code> ni se compara <code>NULL</code> con igualdad.' },
+        { lbl: 'WHERE o.id = 0;', err: 'Sin coincidencia en <code>LEFT JOIN</code> el valor es <code>NULL</code>, no <code>0</code>.' }
+      ]
+    },
+    {
+      ctx: '5/5 · Unir y filtrar un cliente específico',
+      ask: 'Ya uniste <code>ordenes o</code> con <code>clientes c</code> usando <code>ON</code>. Ahora filtra solo los platos de <code>\'Ana\'</code>:',
+      legos: () => [L('ON o.cliente_id = c.id', 'var'), L('WHERE', 'cls'), L("c.nombre = 'Ana';", 'src')],
+      opts: [
+        { lbl: "WHERE c.nombre = 'Ana';", ok: true },
+        { lbl: "ON c.nombre = 'Ana';", err: 'Para filtrar resultados tras el <code>JOIN</code>, lo más claro es usar <code>WHERE</code>.' },
+        { lbl: "WHERE c.nombre == 'Ana';", err: 'En SQL la igualdad es un solo <code>=</code>.' },
+        { lbl: "HAVING c.nombre = 'Ana';", err: '<code>HAVING</code> es para grupos; aquí filtras con <code>WHERE</code>.' }
+      ]
+    }
   ]
 };
 
@@ -817,6 +874,13 @@ const N2_DATA = {
     { prompt: 'Cambia <code>plato</code> a <code>\'pasta\'</code> y <code>para_llevar</code> a <code>TRUE</code> en <code>id = 1</code>:', ans: ['UPDATE ordenes SET', "plato = 'pasta',", 'para_llevar = TRUE', 'WHERE id = 1;'], traps: ['AND', 'VALUES', ';'] },
     { prompt: 'Elimina <b>únicamente</b> la orden cancelada con <code>id = 1</code>:', ans: ['DELETE FROM', 'ordenes', 'WHERE id = 1;'], traps: ['DROP TABLE', 'REMOVE', 'SET'] },
     { prompt: 'Previsualiza qué filas borrarías en <code>ordenes</code> cuando <code>propina = 0</code>:', ans: ['SELECT *', 'FROM ordenes', 'WHERE propina = 0;'], traps: ['DELETE FROM', 'DROP', 'UPDATE'] }
+  ],
+  'sql-04': [
+    { prompt: 'Enlaza <code>cliente_id</code> con la clave primaria de <code>clientes</code>:', ans: ['cliente_id', 'INT', 'REFERENCES clientes(id)'], traps: ['PRIMARY KEY', 'VARCHAR', 'JOIN'] },
+    { prompt: 'Une <code>ordenes o</code> con <code>clientes c</code> (solo coincidencias):', ans: ['FROM ordenes o', 'INNER JOIN clientes c', 'ON o.cliente_id = c.id;'], traps: ['WHERE', 'MERGE', '=='] },
+    { prompt: 'Trae <b>todos</b> los clientes aunque no tengan órdenes:', ans: ['FROM clientes c', 'LEFT JOIN ordenes o', 'ON c.id = o.cliente_id;'], traps: ['INNER JOIN', 'WHERE', 'GROUP BY'] },
+    { prompt: 'Filtra solo los clientes que <b>no</b> tienen ninguna orden tras el <code>LEFT JOIN</code>:', ans: ['WHERE', 'o.id', 'IS NULL;'], traps: ['= NULL;', '== NULL;', '= 0;'] },
+    { prompt: 'Tras el <code>INNER JOIN</code>, filtra solo las órdenes de <code>\'Ana\'</code>:', ans: ['ON o.cliente_id = c.id', 'WHERE', "c.nombre = 'Ana';"], traps: ['HAVING', '==', 'AND'] }
   ]
 };
 
@@ -963,6 +1027,13 @@ const N3_DATA = {
     { prompt: 'Error de sintaxis al actualizar dos columnas en un <code>UPDATE</code>. Toca el separador roto:', tokens: ['UPDATE ordenes SET', "plato = 'pasta'", 'AND', 'para_llevar = TRUE', 'WHERE id = 1;'], bugIdx: 2, fix: ',', opts: [',', 'OR', ';', '=='], why: 'Dentro de <code>SET</code>, las asignaciones se separan con coma (<code>,</code>), no con <code>AND</code>.' },
     { prompt: 'Error al borrar una fila: este comando intenta destruir toda la tabla. Toca el bloque roto:', tokens: ['DROP TABLE', 'ordenes', 'WHERE id = 1;'], bugIdx: 0, fix: 'DELETE FROM', opts: ['DELETE FROM', 'INSERT INTO', 'CREATE TABLE', 'SELECT *'], why: 'Para borrar filas específicas se usa <code>DELETE FROM</code>; <code>DROP TABLE</code> borra la tabla entera.' },
     { prompt: 'Falta un paso crucial para no borrar todas las órdenes por accidente. Toca el bloque peligroso:', tokens: ['DELETE FROM', 'ordenes', ';'], bugIdx: 2, fix: 'WHERE id = 1;', opts: ['WHERE id = 1;', 'VALUES (1);', 'SET id = 1;', 'ORDER BY id;'], why: 'Nunca ejecutes <code>DELETE FROM tabla;</code> sin un <code>WHERE</code> específico.' }
+  ],
+  'sql-04': [
+    { prompt: 'Error de sintaxis al unir <code>ordenes</code> con <code>clientes</code>. Toca la palabra equivocada:', tokens: ['SELECT o.plato, c.nombre', 'FROM ordenes o', 'INNER JOIN clientes c', 'WHERE', 'o.cliente_id = c.id;'], bugIdx: 3, fix: 'ON', opts: ['ON', 'AND', 'SET', 'VALUES'], why: 'La relación entre tablas en un <code>JOIN</code> se declara con <code>ON</code>, no con <code>WHERE</code>.' },
+    { prompt: 'Queremos ver a <b>todos</b> los clientes aunque no hayan pedido nada, pero los sin pedido desaparecen. Toca el bloque roto:', tokens: ['SELECT c.nombre, o.plato', 'FROM clientes c', 'INNER JOIN', 'ordenes o ON c.id = o.cliente_id;'], bugIdx: 2, fix: 'LEFT JOIN', opts: ['LEFT JOIN', 'DROP JOIN', 'WHERE JOIN', 'SELECT JOIN'], why: '<code>LEFT JOIN</code> conserva todas las filas de la tabla izquierda (<code>clientes</code>) aunque no haya coincidencia.' },
+    { prompt: 'Esta consulta nunca devuelve resultados al buscar clientes sin órdenes. Toca el bloque roto:', tokens: ['SELECT c.nombre FROM clientes c', 'LEFT JOIN ordenes o ON c.id = o.cliente_id', 'WHERE o.id', '= NULL;'], bugIdx: 3, fix: 'IS NULL;', opts: ['IS NULL;', '== NULL;', '= 0;', '!= NULL;'], why: 'En SQL <code>NULL</code> se verifica con <code>IS NULL</code>, nunca con <code>= NULL</code>.' },
+    { prompt: 'El <code>JOIN</code> une columnas incompatibles y nunca empareja nada. Toca el bloque equivocado:', tokens: ['FROM ordenes o', 'INNER JOIN clientes c', 'ON', 'o.plato = c.id;'], bugIdx: 3, fix: 'o.cliente_id = c.id;', opts: ['o.cliente_id = c.id;', 'o.id = c.nombre;', 'o.propina = c.id;', 'c.id = c.id;'], why: 'Debes unir la clave foránea (<code>o.cliente_id</code>) con la clave primaria (<code>c.id</code>).' },
+    { prompt: 'Error de sintaxis al definir la clave foránea en <code>ordenes</code>. Toca el bloque roto:', tokens: ['cliente_id', 'INT', 'JOIN', 'clientes(id)'], bugIdx: 2, fix: 'REFERENCES', opts: ['REFERENCES', 'WHERE', 'SELECT', 'INTO'], why: 'En <code>CREATE TABLE</code>, una clave foránea apunta a otra tabla con <code>REFERENCES</code>.' }
   ]
 };
 
@@ -1329,6 +1400,58 @@ const N4_DATA = {
         const s = raw.trim().replace(/\s+/g, ' ');
         if (/^select\s+\*\s+from\s+ordenes\s+where\s+id\s*=\s*1\s*;?$/i.test(s)) return true;
         return 'Escribe <code>SELECT * FROM ordenes WHERE id = 1;</code>.';
+      }
+    }
+  ],
+  'sql-04': [
+    {
+      prompt: 'Define la columna <code>cliente_id</code> como <code>INT</code> referenciando a <code>clientes(id)</code>:',
+      hints: ['Estructura: <code>cliente_id INT REFERENCES tabla(col)</code>', 'La tabla padre es <code>clientes(id)</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/\breferences\b/i.test(s)) return 'Usa <code>REFERENCES</code> para enlazar con <code>clientes(id)</code>.';
+        if (/^cliente_id\s+int\s+references\s+clientes\s*\(\s*id\s*\)\s*,?$/i.test(s)) return true;
+        return 'Escribe <code>cliente_id INT REFERENCES clientes(id)</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe el <code>INNER JOIN</code> entre <code>ordenes o</code> y <code>clientes c</code> usando <code>ON o.cliente_id = c.id</code>:',
+      hints: ['Estructura: <code>INNER JOIN clientes c ON o.cliente_id = c.id</code>', 'Puedes incluir <code>SELECT ... FROM ordenes o</code> o solo el <code>INNER JOIN</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bwhere\s+o\.cliente_id\s*=\s*c\.id/i.test(s)) return 'La unión entre tablas va con <code>ON</code>, no con <code>WHERE</code>.';
+        if (/(inner\s+)?join\s+clientes\s+c\s+on\s+(o\.cliente_id\s*=\s*c\.id|c\.id\s*=\s*o\.cliente_id)\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>INNER JOIN clientes c ON o.cliente_id = c.id;</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe un <code>LEFT JOIN</code> con <code>ordenes o</code> uniendo <code>c.id = o.cliente_id</code>:',
+      hints: ['Usa <code>LEFT JOIN ordenes o ON c.id = o.cliente_id</code>.', '<code>LEFT JOIN</code> conserva todos los clientes aunque no tengan órdenes.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\binner\s+join\b/i.test(s)) return '<code>INNER JOIN</code> oculta los sin orden; usa <code>LEFT JOIN</code>.';
+        if (/left\s+(outer\s+)?join\s+ordenes\s+o\s+on\s+(c\.id\s*=\s*o\.cliente_id|o\.cliente_id\s*=\s*c\.id)\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>LEFT JOIN ordenes o ON c.id = o.cliente_id;</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe la cláusula <code>WHERE</code> para filtrar solo filas donde <code>o.id</code> sea nulo:',
+      hints: ['En SQL nunca se usa <code>= NULL</code>.', 'Usa el operador <code>IS NULL</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/=\s*null/i.test(s)) return 'En SQL nunca uses <code>= NULL</code>; usa <code>IS NULL</code>.';
+        if (/^where\s+o\.id\s+is\s+null\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>WHERE o.id IS NULL;</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe la cláusula <code>WHERE</code> para filtrar solo las órdenes del cliente <code>c.nombre</code> igual a <code>\'Ana\'</code>:',
+      hints: ['Usa <code>WHERE c.nombre = \'Ana\';</code>', 'Recuerda: un solo <code>=</code> y comillas simples.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (s.includes('==')) return 'En SQL la igualdad es un solo <code>=</code>.';
+        if (/^where\s+c\.nombre\s*=\s*'ana'\s*;?$/i.test(s)) return true;
+        return "Escribe <code>WHERE c.nombre = 'Ana';</code>.";
       }
     }
   ]
