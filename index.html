@@ -23,6 +23,12 @@
   }
 
   /* Menú / Roadmap 0% -> 100% */
+  .course-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ctab{
+    font-family:system-ui,sans-serif;font-size:13px;font-weight:800;padding:10px 8px;min-height:42px;
+    border-radius:10px;border:1px solid #30363d;background:#161b22;color:#8b949e;cursor:pointer;
+  }
+  .ctab.active{border-color:#2ea043;background:#1b2e22;color:#7ee787}
   .rm-hero{
     background:#161b22;border:1px solid #30363d;border-radius:12px;padding:14px;
     display:flex;flex-direction:column;gap:10px;
@@ -144,8 +150,12 @@
   <!-- VISTA 1: MENÚ / ROADMAP DE PROGRESO -->
   <section id="viewMenu" style="display:flex;flex-direction:column;gap:10px">
     <div class="bar">
-      <span><b>Java Lego</b> · Ruta de dominio</span>
+      <span><b>Ruta de dominio</b> · Cursos</span>
       <span>0% → 100%</span>
+    </div>
+    <div class="course-tabs" id="courseTabs">
+      <button class="ctab active" data-course="java">☕ Java</button>
+      <button class="ctab" data-course="sql">🗄️ SQL y Bases de Datos</button>
     </div>
     <div class="rm-hero">
       <div class="rm-top">
@@ -237,16 +247,28 @@
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const PROG_KEY = 'scanner_lego_progress_v5';
+let curCourse = 'java';
 let curStage = '01';
 
-const STAGES = [
-  { id: '01', title: 'Variables y Scanner', goal: 'N1 Guiado · N2 Armar · N3 Bugs · N4 En frío', ready: true },
-  { id: '02', title: 'Condicionales', goal: 'if/else · .equals() · && · switch', ready: true },
-  { id: '03', title: 'Ciclos (for / while)', goal: 'Repetir órdenes y condición de salida', ready: false },
-  { id: '04', title: 'Colecciones (List / Map)', goal: 'ArrayList, HashMap y List<Map>', ready: false },
-  { id: '05', title: 'Manejo de Errores', goal: 'try-catch sin tumbar el programa', ready: false },
-  { id: '06', title: 'Flujo de App (Examen)', goal: 'Estado compartido y ciclo de vida', ready: false }
-];
+const COURSES = {
+  java: [
+    { id: '01', title: 'Variables y Scanner', goal: 'N1 Guiado · N2 Armar · N3 Bugs · N4 En frío', ready: true },
+    { id: '02', title: 'Condicionales', goal: 'if/else · .equals() · && · switch', ready: true },
+    { id: '03', title: 'Ciclos (for / while)', goal: 'Repetir órdenes y condición de salida', ready: false },
+    { id: '04', title: 'Colecciones (List / Map)', goal: 'ArrayList, HashMap y List<Map>', ready: false },
+    { id: '05', title: 'Manejo de Errores', goal: 'try-catch sin tumbar el programa', ready: false },
+    { id: '06', title: 'Flujo de App (Examen)', goal: 'Estado compartido y ciclo de vida', ready: false }
+  ],
+  sql: [
+    { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · PRIMARY KEY', ready: false },
+    { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · ORDER BY · LIMIT', ready: false },
+    { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: false },
+    { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN', ready: false },
+    { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: false },
+    { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
+  ]
+};
+const STAGES = COURSES.java;
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
 let PROG = { '01': emptyStage(), '02': emptyStage() };
@@ -277,24 +299,37 @@ function showView(name) {
 }
 
 function renderMenu() {
-  const totalDone = stDone('01') + stDone('02');
-  const pct = Math.round((totalDone / (STAGES.length * 20)) * 100);
-  $('#rmPct').textContent = pct + '%';
-  $('#rmFill').style.width = pct + '%';
-  $('#rmTag').textContent = `${totalDone} / ${STAGES.length * 20} hitos`;
-
-  const nextSt = stDone('01') < 20 ? '01' : '02';
+  document.querySelectorAll('#courseTabs .ctab').forEach(b => b.classList.toggle('active', b.dataset.course === curCourse));
+  const stages = COURSES[curCourse];
   const mainBtn = $('#rmStartBtn');
-  const d = stDone(nextSt);
-  mainBtn.textContent = d === 0 ? `▶ Entrar a ${nextSt} · ${STAGES.find(s => s.id === nextSt).title}` : `▶ Continuar ${nextSt} · ${STAGES.find(s => s.id === nextSt).title}`;
-  mainBtn.onclick = () => {
-    if (cnt(nextSt, 'n1') < 5) openN1(nextSt);
-    else if (cnt(nextSt, 'n2') < 5) openN2(nextSt);
-    else if (cnt(nextSt, 'n3') < 5) openN3(nextSt);
-    else openN4(nextSt);
-  };
 
-  $('#rmList').innerHTML = STAGES.map(st => {
+  if (curCourse === 'sql') {
+    $('#rmPct').textContent = '0%';
+    $('#rmFill').style.width = '0%';
+    $('#rmTag').textContent = '0 / 120 hitos';
+    mainBtn.disabled = true;
+    mainBtn.textContent = '🗄️ Menú listo · Elige qué etapa crear';
+    mainBtn.onclick = null;
+  } else {
+    mainBtn.disabled = false;
+    const totalDone = stDone('01') + stDone('02');
+    const pct = Math.round((totalDone / (stages.length * 20)) * 100);
+    $('#rmPct').textContent = pct + '%';
+    $('#rmFill').style.width = pct + '%';
+    $('#rmTag').textContent = `${totalDone} / ${stages.length * 20} hitos`;
+
+    const nextSt = stDone('01') < 20 ? '01' : '02';
+    const d = stDone(nextSt);
+    mainBtn.textContent = d === 0 ? `▶ Entrar a ${nextSt} · ${stages.find(s => s.id === nextSt).title}` : `▶ Continuar ${nextSt} · ${stages.find(s => s.id === nextSt).title}`;
+    mainBtn.onclick = () => {
+      if (cnt(nextSt, 'n1') < 5) openN1(nextSt);
+      else if (cnt(nextSt, 'n2') < 5) openN2(nextSt);
+      else if (cnt(nextSt, 'n3') < 5) openN3(nextSt);
+      else openN4(nextSt);
+    };
+  }
+
+  $('#rmList').innerHTML = stages.map(st => {
     if (st.ready) {
       const c1 = cnt(st.id, 'n1'), c2 = cnt(st.id, 'n2'), c3 = cnt(st.id, 'n3'), c4 = cnt(st.id, 'n4');
       const done = c1 + c2 + c3 + c4;
@@ -1005,6 +1040,13 @@ n4In.addEventListener('keydown', e => {
     if (!n4Solved) checkN4();
     else ($('#n4Next') || $('#n4Done'))?.click();
   }
+});
+
+$('#courseTabs').addEventListener('click', e => {
+  const b = e.target.closest('.ctab');
+  if (!b) return;
+  curCourse = b.dataset.course;
+  renderMenu();
 });
 
 $('#backMenuBtn').onclick = () => showView('viewMenu');
