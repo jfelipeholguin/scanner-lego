@@ -263,7 +263,7 @@ const COURSES = {
   sql: [
     { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · DECIMAL · PRIMARY KEY', ready: true },
     { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · AND · ORDER BY · LIMIT', ready: true },
-    { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: false },
+    { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: true },
     { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN', ready: false },
     { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: false },
     { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
@@ -271,7 +271,7 @@ const COURSES = {
 };
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02'];
+const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03'];
 let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
   const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
@@ -672,6 +672,63 @@ const N1_GUIDED = {
         { lbl: 'ORDER BY propina TOP 3;', err: 'En PostgreSQL/MySQL/SQLite se usa <code>LIMIT 3</code> al final.' }
       ]
     }
+  ],
+  'sql-03': [
+    {
+      ctx: '1/5 · Insertar una orden nueva (INSERT)',
+      ask: 'Llega la orden <code>1</code> (<code>\'pizza\'</code>, propina <code>4.50</code>). ¿Cómo la agregas a <code>ordenes</code>?',
+      legos: () => [L('INSERT INTO', 'kw'), L('ordenes (id, plato, propina)', 'var'), L('VALUES', 'kw'), L("(1, 'pizza', 4.50);", 'src')],
+      opts: [
+        { lbl: "INSERT INTO ordenes (id, plato, propina) VALUES (1, 'pizza', 4.50);", ok: true },
+        { lbl: "ADD INTO ordenes VALUES (1, 'pizza', 4.50);", err: 'En SQL se inserta con <code>INSERT INTO</code>, no <code>ADD INTO</code>.' },
+        { lbl: "CREATE ROW ordenes (1, 'pizza', 4.50);", err: '<code>CREATE</code> crea tablas; para filas nuevas se usa <code>INSERT INTO ... VALUES</code>.' },
+        { lbl: "UPDATE ordenes VALUES (1, 'pizza', 4.50);", err: '<code>UPDATE</code> modifica filas existentes, no crea nuevas.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Modificar un dato puntual (UPDATE + WHERE)',
+      ask: 'El cliente de la orden <code>id = 1</code> subió su propina a <code>6.00</code>. ¿Cómo actualizas <b>solo</b> esa orden?',
+      legos: () => [L('UPDATE ordenes', 'kw'), L('SET propina = 6.00', 'var'), L('WHERE id = 1;', 'src')],
+      opts: [
+        { lbl: 'UPDATE ordenes SET propina = 6.00 WHERE id = 1;', ok: true },
+        { lbl: 'UPDATE ordenes SET propina = 6.00;', err: '⚠️ ¡Peligro! Sin <code>WHERE id = 1</code> cambiarías la propina de <b>todas</b> las órdenes de la tabla.' },
+        { lbl: 'CHANGE ordenes SET propina = 6.00 WHERE id = 1;', err: 'En SQL se modifica con <code>UPDATE</code>, no <code>CHANGE</code>.' },
+        { lbl: 'UPDATE ordenes VALUES propina = 6.00 WHERE id = 1;', err: 'En <code>UPDATE</code> se usa <code>SET</code>, no <code>VALUES</code>.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Cambiar dos columnas a la vez',
+      ask: 'En la orden <code>id = 1</code> cambian <code>plato</code> a <code>\'pasta\'</code> y <code>para_llevar</code> a <code>TRUE</code>:',
+      legos: () => [L('UPDATE ordenes SET', 'kw'), L("plato = 'pasta', para_llevar = TRUE", 'var'), L('WHERE id = 1;', 'src')],
+      opts: [
+        { lbl: "SET plato = 'pasta', para_llevar = TRUE WHERE id = 1;", ok: true },
+        { lbl: "SET plato = 'pasta' AND para_llevar = TRUE WHERE id = 1;", err: 'En <code>SET</code> las asignaciones se separan con <b>coma</b> (<code>,</code>), no con <code>AND</code>.' },
+        { lbl: "SET plato = 'pasta'; para_llevar = TRUE WHERE id = 1;", err: 'Un <code>;</code> parte la consulta en dos y rompe el <code>WHERE</code>.' },
+        { lbl: "SET (plato, para_llevar) = 'pasta' WHERE id = 1;", err: 'Debes asignar cada columna con su valor: <code>col1 = v1, col2 = v2</code>.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Cancelar una orden (DELETE + WHERE)',
+      ask: 'El cliente canceló la orden <code>id = 1</code>. ¿Cómo eliminas <b>solo</b> esa fila?',
+      legos: () => [L('DELETE FROM', 'kw'), L('ordenes', 'var'), L('WHERE id = 1;', 'src')],
+      opts: [
+        { lbl: 'DELETE FROM ordenes WHERE id = 1;', ok: true },
+        { lbl: 'DELETE FROM ordenes;', err: '⚠️ ¡Peligro! Sin <code>WHERE</code> borras <b>todas</b> las órdenes del restaurante.' },
+        { lbl: 'DROP TABLE ordenes WHERE id = 1;', err: '<code>DROP TABLE</code> destruye la tabla entera; para filas usa <code>DELETE FROM</code>.' },
+        { lbl: 'REMOVE FROM ordenes WHERE id = 1;', err: 'En SQL se borra con <code>DELETE FROM</code>, no <code>REMOVE</code>.' }
+      ]
+    },
+    {
+      ctx: '5/5 · Regla de oro antes de borrar',
+      ask: 'Antes de ejecutar un <code>DELETE</code> peligroso, ¿qué conviene correr primero con el <b>mismo</b> <code>WHERE</code>?',
+      legos: () => [L('SELECT * FROM ordenes', 'out'), L('WHERE id = 1;', 'src')],
+      opts: [
+        { lbl: 'SELECT * FROM ordenes WHERE id = 1;', ok: true },
+        { lbl: 'DROP TABLE ordenes;', err: 'Eso destruiría toda la tabla inmediatamente.' },
+        { lbl: 'DELETE * FROM ordenes;', err: 'Eso borra sin confirmar primero qué filas estás tocando.' },
+        { lbl: 'INSERT INTO ordenes WHERE id = 1;', err: '<code>INSERT</code> no sirve para previsualizar qué vas a borrar.' }
+      ]
+    }
   ]
 };
 
@@ -753,6 +810,13 @@ const N2_DATA = {
     { prompt: 'Filtra órdenes con <code>propina >= 5</code> <b>Y</b> <code>para_llevar = TRUE</code>:', ans: ['WHERE', 'propina >= 5', 'AND', 'para_llevar = TRUE;'], traps: ['&&', 'OR', ','] },
     { prompt: 'Ordena todas las órdenes de <b>mayor a menor</b> propina:', ans: ['SELECT *', 'FROM ordenes', 'ORDER BY', 'propina DESC;'], traps: ['ASC;', 'SORT BY', 'GROUP BY'] },
     { prompt: 'Trae solo el <b>Top 3</b> de órdenes con mayor propina:', ans: ['SELECT * FROM ordenes', 'ORDER BY propina DESC', 'LIMIT 3;'], traps: ['WHERE', 'ASC', 'TOP 3'] }
+  ],
+  'sql-03': [
+    { prompt: 'Inserta la orden <code>1</code> (<code>\'pizza\'</code>, <code>4.50</code>) en <code>ordenes</code>:', ans: ['INSERT INTO', 'ordenes (id, plato, propina)', 'VALUES', "(1, 'pizza', 4.50);"], traps: ['ADD INTO', 'SET', 'WHERE'] },
+    { prompt: 'Actualiza <code>propina</code> a <code>6.00</code> <b>solo</b> en la orden <code>id = 1</code>:', ans: ['UPDATE ordenes', 'SET propina = 6.00', 'WHERE id = 1;'], traps: ['VALUES', 'DELETE', 'AND'] },
+    { prompt: 'Cambia <code>plato</code> a <code>\'pasta\'</code> y <code>para_llevar</code> a <code>TRUE</code> en <code>id = 1</code>:', ans: ['UPDATE ordenes SET', "plato = 'pasta',", 'para_llevar = TRUE', 'WHERE id = 1;'], traps: ['AND', 'VALUES', ';'] },
+    { prompt: 'Elimina <b>únicamente</b> la orden cancelada con <code>id = 1</code>:', ans: ['DELETE FROM', 'ordenes', 'WHERE id = 1;'], traps: ['DROP TABLE', 'REMOVE', 'SET'] },
+    { prompt: 'Previsualiza qué filas borrarías en <code>ordenes</code> cuando <code>propina = 0</code>:', ans: ['SELECT *', 'FROM ordenes', 'WHERE propina = 0;'], traps: ['DELETE FROM', 'DROP', 'UPDATE'] }
   ]
 };
 
@@ -892,6 +956,13 @@ const N3_DATA = {
     { prompt: 'Error de sintaxis: se usó el operador de Java para unir dos condiciones en SQL. Toca el bloque roto:', tokens: ['SELECT * FROM ordenes', 'WHERE propina >= 5', '&&', 'para_llevar = TRUE;'], bugIdx: 2, fix: 'AND', opts: ['AND', 'OR', ',', '=='], why: 'En SQL las condiciones se combinan con la palabra <code>AND</code>, no con <code>&&</code>.' },
     { prompt: 'Queremos las propinas <b>más altas primero</b>, pero salen las más bajas primero. Toca el bloque equivocado:', tokens: ['SELECT *', 'FROM ordenes', 'ORDER BY propina', 'ASC;'], bugIdx: 3, fix: 'DESC;', opts: ['DESC;', 'LIMIT 1;', 'WHERE;', 'AND;'], why: '<code>DESC</code> ordena de forma descendente (mayor a menor).' },
     { prompt: 'La consulta falla porque las cláusulas finales están en orden incorrecto. Toca qué debe ir después de <code>ORDER BY</code>:', tokens: ['SELECT * FROM ordenes', 'LIMIT 3', 'ORDER BY propina DESC;'], bugIdx: 1, fix: 'ORDER BY propina DESC', opts: ['ORDER BY propina DESC', 'WHERE propina > 0', 'GROUP BY propina', 'FROM ordenes'], why: 'En SQL primero ordenas (<code>ORDER BY</code>) y al final recortas el resultado (<code>LIMIT</code>).' }
+  ],
+  'sql-03': [
+    { prompt: 'Error de sintaxis al insertar una nueva fila en <code>ordenes</code>. Toca el bloque roto:', tokens: ['INSERT INTO ordenes (id, plato)', 'SET', "(1, 'pizza');"], bugIdx: 1, fix: 'VALUES', opts: ['VALUES', 'WHERE', 'FROM', 'SELECT'], why: '<code>INSERT INTO</code> usa <code>VALUES (...)</code> para pasar los valores de la fila.' },
+    { prompt: '¡Bug crítico! Esta consulta cambia la propina de <b>todas</b> las órdenes por culpa de un bloque equivocado. Tócalo:', tokens: ['UPDATE ordenes', 'SET propina = 6.00', 'LIMIT 1;'], bugIdx: 2, fix: 'WHERE id = 1;', opts: ['WHERE id = 1;', 'ORDER BY id;', 'GROUP BY id;', 'VALUES (1);'], why: 'Un <code>UPDATE</code> seguro siempre identifica la fila exacta con <code>WHERE id = 1;</code>.' },
+    { prompt: 'Error de sintaxis al actualizar dos columnas en un <code>UPDATE</code>. Toca el separador roto:', tokens: ['UPDATE ordenes SET', "plato = 'pasta'", 'AND', 'para_llevar = TRUE', 'WHERE id = 1;'], bugIdx: 2, fix: ',', opts: [',', 'OR', ';', '=='], why: 'Dentro de <code>SET</code>, las asignaciones se separan con coma (<code>,</code>), no con <code>AND</code>.' },
+    { prompt: 'Error al borrar una fila: este comando intenta destruir toda la tabla. Toca el bloque roto:', tokens: ['DROP TABLE', 'ordenes', 'WHERE id = 1;'], bugIdx: 0, fix: 'DELETE FROM', opts: ['DELETE FROM', 'INSERT INTO', 'CREATE TABLE', 'SELECT *'], why: 'Para borrar filas específicas se usa <code>DELETE FROM</code>; <code>DROP TABLE</code> borra la tabla entera.' },
+    { prompt: 'Falta un paso crucial para no borrar todas las órdenes por accidente. Toca el bloque peligroso:', tokens: ['DELETE FROM', 'ordenes', ';'], bugIdx: 2, fix: 'WHERE id = 1;', opts: ['WHERE id = 1;', 'VALUES (1);', 'SET id = 1;', 'ORDER BY id;'], why: 'Nunca ejecutes <code>DELETE FROM tabla;</code> sin un <code>WHERE</code> específico.' }
   ]
 };
 
@@ -1204,6 +1275,60 @@ const N4_DATA = {
         if (/limit\s+3\s+order\s+by/i.test(s)) return '<code>LIMIT</code> siempre va al final, después de <code>ORDER BY</code>.';
         if (/^select\s+\*\s+from\s+ordenes\s+order\s+by\s+propina\s+desc\s+limit\s+3\s*;?$/i.test(s)) return true;
         return 'Escribe <code>SELECT * FROM ordenes ORDER BY propina DESC LIMIT 3;</code>.';
+      }
+    }
+  ],
+  'sql-03': [
+    {
+      prompt: 'Inserta en <code>ordenes</code> las columnas <code>(id, plato)</code> con valores <code>(1, \'pizza\')</code>:',
+      hints: ['Usa <code>INSERT INTO ordenes (id, plato) VALUES (...);</code>', 'El texto va entre comillas simples: <code>\'pizza\'</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/^insert\s+into\b/i.test(s)) return 'Empieza con <code>INSERT INTO</code>.';
+        if (!/\bvalues\b/i.test(s)) return 'Falta la palabra clave <code>VALUES</code>.';
+        if (/^insert\s+into\s+ordenes\s*\(\s*id\s*,\s*plato\s*\)\s*values\s*\(\s*1\s*,\s*'pizza'\s*\)\s*;?$/i.test(s)) return true;
+        return "Escribe <code>INSERT INTO ordenes (id, plato) VALUES (1, 'pizza');</code>.";
+      }
+    },
+    {
+      prompt: 'Actualiza <code>propina</code> a <code>6.00</code> (o <code>6</code>) en <code>ordenes</code> <b>solo</b> cuando <code>id = 1</code>:',
+      hints: ['Estructura: <code>UPDATE tabla SET col = valor WHERE condicion;</code>', 'No olvides <code>WHERE id = 1</code> para no modificar toda la tabla.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/\bwhere\b/i.test(s)) return '⚠️ ¡Peligro! Falta <code>WHERE id = 1</code>.';
+        if (/^update\s+ordenes\s+set\s+propina\s*=\s*6(\.00?)?\s+where\s+id\s*=\s*1\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>UPDATE ordenes SET propina = 6.00 WHERE id = 1;</code>.';
+      }
+    },
+    {
+      prompt: 'En <code>ordenes</code> cambia <code>plato</code> a <code>\'pasta\'</code> y <code>para_llevar</code> a <code>TRUE</code> cuando <code>id = 1</code>:',
+      hints: ['Separa ambas asignaciones en <code>SET</code> con una coma <code>,</code>.', 'No uses <code>AND</code> dentro de <code>SET</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/set\s+.*\band\b.*where/i.test(s)) return 'Dentro de <code>SET</code> se separan con coma <code>,</code>, no con <code>AND</code>.';
+        if (!/\bwhere\b/i.test(s)) return '⚠️ Falta <code>WHERE id = 1</code>.';
+        if (/^update\s+ordenes\s+set\s+(plato\s*=\s*'pasta'\s*,\s*para_llevar\s*=\s*true|para_llevar\s*=\s*true\s*,\s*plato\s*=\s*'pasta')\s+where\s+id\s*=\s*1\s*;?$/i.test(s)) return true;
+        return "Escribe <code>UPDATE ordenes SET plato = 'pasta', para_llevar = TRUE WHERE id = 1;</code>.";
+      }
+    },
+    {
+      prompt: 'Elimina de <code>ordenes</code> <b>únicamente</b> la fila donde <code>id = 1</code>:',
+      hints: ['Usa <code>DELETE FROM tabla WHERE condicion;</code>', 'Nunca uses <code>DROP TABLE</code> para borrar una fila.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^drop\b/i.test(s)) return '<code>DROP</code> borra la tabla entera; usa <code>DELETE FROM</code>.';
+        if (!/\bwhere\b/i.test(s)) return '⚠️ ¡Peligro! Sin <code>WHERE</code> borras toda la tabla.';
+        if (/^delete\s+from\s+ordenes\s+where\s+id\s*=\s*1\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>DELETE FROM ordenes WHERE id = 1;</code>.';
+      }
+    },
+    {
+      prompt: 'Previsualiza con <code>SELECT *</code> qué filas de <code>ordenes</code> tienen <code>id = 1</code> antes de borrar:',
+      hints: ['Usa el mismo <code>WHERE id = 1</code> pero con <code>SELECT * FROM ordenes</code>.', 'Así confirmas exactamente qué vas a afectar.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^select\s+\*\s+from\s+ordenes\s+where\s+id\s*=\s*1\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT * FROM ordenes WHERE id = 1;</code>.';
       }
     }
   ]
