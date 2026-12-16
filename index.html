@@ -246,9 +246,10 @@
 <script>
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const PROG_KEY = 'scanner_lego_progress_v5';
+const PROG_KEY = 'scanner_lego_progress_v6';
 let curCourse = 'java';
 let curStage = '01';
+const sk = (st = curStage) => `${curCourse}-${st}`;
 
 const COURSES = {
   java: [
@@ -260,7 +261,7 @@ const COURSES = {
     { id: '06', title: 'Flujo de App (Examen)', goal: 'Estado compartido y ciclo de vida', ready: false }
   ],
   sql: [
-    { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · PRIMARY KEY', ready: false },
+    { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · DECIMAL · PRIMARY KEY', ready: true },
     { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · ORDER BY · LIMIT', ready: false },
     { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: false },
     { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN', ready: false },
@@ -268,30 +269,25 @@ const COURSES = {
     { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
   ]
 };
-const STAGES = COURSES.java;
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-let PROG = { '01': emptyStage(), '02': emptyStage() };
+const READY_KEYS = ['java-01', 'java-02', 'sql-01'];
+let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
-  const v4 = JSON.parse(localStorage.getItem('scanner_lego_progress_v4') || 'null');
-  const v5 = JSON.parse(localStorage.getItem(PROG_KEY) || 'null');
-  if (v5) {
-    ['01', '02'].forEach(id => { if (v5[id]) PROG[id] = { ...emptyStage(), ...v5[id] }; });
-  } else if (v4) {
-    const n1Keys = ['String', 'int', 'double', 'boolean', 'close'];
-    PROG['01'] = {
-      n1: n1Keys.map(k => !!(v4.n1 && v4.n1[k])),
-      n2: v4.n2 || emptyStage().n2,
-      n3: v4.n3 || emptyStage().n3,
-      n4: v4.n4 || emptyStage().n4
-    };
+  const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
+  const v6 = JSON.parse(localStorage.getItem(PROG_KEY) || 'null');
+  if (v6) {
+    READY_KEYS.forEach(k => { if (v6[k]) PROG[k] = { ...emptyStage(), ...v6[k] }; });
+  } else if (v5) {
+    if (v5['01']) PROG['java-01'] = { ...emptyStage(), ...v5['01'] };
+    if (v5['02']) PROG['java-02'] = { ...emptyStage(), ...v5['02'] };
   }
 } catch (e) {}
 
 function saveProg() { try { localStorage.setItem(PROG_KEY, JSON.stringify(PROG)); } catch (e) {} }
-const cnt = (st, lvl) => PROG[st][lvl].filter(Boolean).length;
-const stDone = st => cnt(st, 'n1') + cnt(st, 'n2') + cnt(st, 'n3') + cnt(st, 'n4');
-function mark(st, lvl, idx) { if (PROG[st][lvl][idx]) return; PROG[st][lvl][idx] = true; saveProg(); renderMenu(); }
+const cnt = (key, lvl) => (PROG[key] ? PROG[key][lvl].filter(Boolean).length : 0);
+const stDone = key => cnt(key, 'n1') + cnt(key, 'n2') + cnt(key, 'n3') + cnt(key, 'n4');
+function mark(key, lvl, idx) { if (!PROG[key] || PROG[key][lvl][idx]) return; PROG[key][lvl][idx] = true; saveProg(); renderMenu(); }
 
 function showView(name) {
   ['viewMenu', 'viewFlow', 'viewN2', 'viewN3', 'viewN4'].forEach(id => $('#' + id).classList.toggle('hide', id !== name));
@@ -302,36 +298,30 @@ function renderMenu() {
   document.querySelectorAll('#courseTabs .ctab').forEach(b => b.classList.toggle('active', b.dataset.course === curCourse));
   const stages = COURSES[curCourse];
   const mainBtn = $('#rmStartBtn');
+  mainBtn.disabled = false;
 
-  if (curCourse === 'sql') {
-    $('#rmPct').textContent = '0%';
-    $('#rmFill').style.width = '0%';
-    $('#rmTag').textContent = '0 / 120 hitos';
-    mainBtn.disabled = true;
-    mainBtn.textContent = '🗄️ Menú listo · Elige qué etapa crear';
-    mainBtn.onclick = null;
-  } else {
-    mainBtn.disabled = false;
-    const totalDone = stDone('01') + stDone('02');
-    const pct = Math.round((totalDone / (stages.length * 20)) * 100);
-    $('#rmPct').textContent = pct + '%';
-    $('#rmFill').style.width = pct + '%';
-    $('#rmTag').textContent = `${totalDone} / ${stages.length * 20} hitos`;
+  const readyIds = stages.filter(s => s.ready).map(s => `${curCourse}-${s.id}`);
+  const totalDone = readyIds.reduce((acc, k) => acc + stDone(k), 0);
+  const pct = Math.round((totalDone / (stages.length * 20)) * 100);
+  $('#rmPct').textContent = pct + '%';
+  $('#rmFill').style.width = pct + '%';
+  $('#rmTag').textContent = `${totalDone} / ${stages.length * 20} hitos`;
 
-    const nextSt = stDone('01') < 20 ? '01' : '02';
-    const d = stDone(nextSt);
-    mainBtn.textContent = d === 0 ? `▶ Entrar a ${nextSt} · ${stages.find(s => s.id === nextSt).title}` : `▶ Continuar ${nextSt} · ${stages.find(s => s.id === nextSt).title}`;
-    mainBtn.onclick = () => {
-      if (cnt(nextSt, 'n1') < 5) openN1(nextSt);
-      else if (cnt(nextSt, 'n2') < 5) openN2(nextSt);
-      else if (cnt(nextSt, 'n3') < 5) openN3(nextSt);
-      else openN4(nextSt);
-    };
-  }
+  const nextStObj = stages.find(s => s.ready && stDone(`${curCourse}-${s.id}`) < 20) || stages.find(s => s.ready);
+  const nextSt = nextStObj.id, nextKey = `${curCourse}-${nextSt}`;
+  const d = stDone(nextKey);
+  mainBtn.textContent = d === 0 ? `▶ Entrar a ${nextSt} · ${nextStObj.title}` : `▶ Continuar ${nextSt} · ${nextStObj.title}`;
+  mainBtn.onclick = () => {
+    if (cnt(nextKey, 'n1') < 5) openN1(nextSt);
+    else if (cnt(nextKey, 'n2') < 5) openN2(nextSt);
+    else if (cnt(nextKey, 'n3') < 5) openN3(nextSt);
+    else openN4(nextSt);
+  };
 
   $('#rmList').innerHTML = stages.map(st => {
     if (st.ready) {
-      const c1 = cnt(st.id, 'n1'), c2 = cnt(st.id, 'n2'), c3 = cnt(st.id, 'n3'), c4 = cnt(st.id, 'n4');
+      const k = `${curCourse}-${st.id}`;
+      const c1 = cnt(k, 'n1'), c2 = cnt(k, 'n2'), c3 = cnt(k, 'n3'), c4 = cnt(k, 'n4');
       const done = c1 + c2 + c3 + c4;
       const u2 = c1 === 5, u3 = c2 === 5, u4 = c3 === 5;
       return `<div class="rm-card">
@@ -488,14 +478,14 @@ function renderN1_01() {
     stepLbl.textContent = 'PROCESAR'; ctxTitle.textContent = `🍳 Cocina recibió ${varName} = ${gotVal}`;
     setStatus(`La cocina ya tiene <code>${varName} = ${gotVal}</code>. Confirma la orden en pantalla:`, 'ok');
     setButtons([{ label: `System.out.println("${c.outCode});`, key: '1', cls: 'primary', fn: () => {
-      processed = true; mark('01', 'n1', ci); phase = 'afterOrder'; renderN1();
+      processed = true; mark('java-01', 'n1', ci); phase = 'afterOrder'; renderN1();
     }}]);
   } else if (phase === 'afterOrder') {
     const c = cur(), hasMore = ci + 1 < VISIT.length;
     stepLbl.textContent = 'LISTO'; setStatus(`✅ Salida: <code>${c.outShow}</code>.`, 'ok');
     setButtons(hasMore
       ? [{ label: 'Siguiente parte del pedido →', key: 'N', cls: 'primary', fn: () => { ci++; varType = '?'; varName = '?'; gotVal = null; processed = false; phase = 'type'; renderN1(); } }]
-      : [{ label: `Cerrar turno: ${wName}.close();`, key: 'C', cls: 'primary', fn: () => { closed = true; mark('01', 'n1', 4); phase = 'done'; renderN1(); } }]
+      : [{ label: `Cerrar turno: ${wName}.close();`, key: 'C', cls: 'primary', fn: () => { closed = true; mark('java-01', 'n1', 4); phase = 'done'; renderN1(); } }]
     );
   } else if (phase === 'done') {
     stepLbl.textContent = 'COMPLETADO'; ctxTitle.textContent = '🏆 Nivel 1 completado · N2 desbloqueado';
@@ -567,24 +557,86 @@ const N1_02 = [
   }
 ];
 
+const N1_GUIDED = {
+  'java-02': N1_02,
+  'sql-01': [
+    {
+      ctx: '1/5 · Crear la tabla del restaurante',
+      ask: 'El restaurante necesita guardar sus pedidos en la base de datos. ¿Cómo creas la tabla llamada <code>ordenes</code>?',
+      legos: () => [L('CREATE TABLE', 'kw'), L('ordenes', 'var'), L('(')],
+      opts: [
+        { lbl: 'CREATE TABLE ordenes (', ok: true },
+        { lbl: 'NEW TABLE ordenes (', err: 'En SQL no existe <code>NEW TABLE</code>; se usa <code>CREATE TABLE</code>.' },
+        { lbl: 'SELECT TABLE ordenes (', err: '<code>SELECT</code> consulta datos, no crea tablas.' },
+        { lbl: 'INSERT TABLE ordenes (', err: '<code>INSERT INTO</code> agrega filas, no crea la tabla.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Identificador único (PRIMARY KEY)',
+      ask: 'Cada orden necesita un número <code>id</code> entero que <b>nunca se repita</b> ni quede vacío:',
+      legos: () => [L('id', 'var'), L('INT', 'cls'), L('PRIMARY KEY', 'kw'), L(',')],
+      opts: [
+        { lbl: 'id INT PRIMARY KEY,', ok: true },
+        { lbl: 'id VARCHAR(10),', err: 'Sin <code>PRIMARY KEY</code>, dos órdenes podrían repetir el mismo <code>id</code>.' },
+        { lbl: 'id INT NULL,', err: 'Una clave primaria nunca puede ser <code>NULL</code>.' },
+        { lbl: 'PRIMARY KEY id;', err: 'Primero va el nombre de la columna (<code>id</code>), luego su tipo (<code>INT</code>) y luego <code>PRIMARY KEY</code>.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Guardar el nombre del plato',
+      ask: 'Queremos guardar <code>"pizza"</code> en la columna <code>plato</code>. ¿Qué tipo SQL guarda texto variable?',
+      legos: () => [L('plato', 'var'), L('VARCHAR(60)', 'cls'), L(',')],
+      opts: [
+        { lbl: 'plato VARCHAR(60),', ok: true },
+        { lbl: 'plato INT,', err: '<code>INT</code> solo guarda números enteros, no texto como "pizza".' },
+        { lbl: 'plato DECIMAL(6,2),', err: '<code>DECIMAL</code> es para números con decimales, no texto.' },
+        { lbl: 'plato BOOLEAN,', err: '<code>BOOLEAN</code> solo guarda verdadero o falso.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Guardar dinero exacto (propina)',
+      ask: 'El cliente deja <code>4.50</code> de propina. ¿Qué tipo SQL guarda dinero con decimales exactos?',
+      legos: () => [L('propina', 'var'), L('DECIMAL(6,2)', 'cls'), L(',')],
+      opts: [
+        { lbl: 'propina DECIMAL(6,2),', ok: true },
+        { lbl: 'propina INT,', err: '<code>INT</code> cortaría los centavos (<code>.50</code>).' },
+        { lbl: 'propina VARCHAR(10),', err: 'Si lo guardas como texto no podrás sumar propinas con <code>SUM()</code>.' },
+        { lbl: 'propina BOOLEAN,', err: '<code>BOOLEAN</code> no guarda cantidades numéricas.' }
+      ]
+    },
+    {
+      ctx: '5/5 · ¿Para llevar? y cerrar la tabla',
+      ask: 'Última columna: <code>para_llevar</code> (sí/no) y cerramos la definición de la tabla <code>ordenes</code>:',
+      legos: () => [L('para_llevar', 'var'), L('BOOLEAN', 'cls'), L(');')],
+      opts: [
+        { lbl: 'para_llevar BOOLEAN );', ok: true },
+        { lbl: 'para_llevar INT );', err: 'Para valores lógicos verdadero/falso es más claro usar <code>BOOLEAN</code>.' },
+        { lbl: 'para_llevar BOOLEAN, );', err: 'La última columna antes de <code>);</code> no lleva coma.' },
+        { lbl: 'para_llevar VARCHAR(5) );', err: 'No guardes sí/no como texto si SQL tiene <code>BOOLEAN</code>.' }
+      ]
+    }
+  ]
+};
+
 let n1_02i = 0, n1_02Done = false;
-function renderN1_02() {
-  if (n1_02i >= N1_02.length) {
-    stepLbl.textContent = 'COMPLETADO'; ctxTitle.textContent = '🏆 N1 Condicionales listo · N2 desbloqueado';
+function renderN1_Quiz() {
+  const list = N1_GUIDED[sk()];
+  if (n1_02i >= list.length) {
+    stepLbl.textContent = 'COMPLETADO'; ctxTitle.textContent = '🏆 Nivel 1 listo · N2 desbloqueado';
     ctxOrder.textContent = '5 / 5';
     $('#rowHire').innerHTML = ''; $('#rowVar').innerHTML = ''; $('#rowProc').innerHTML = ''; $('#rowClose').innerHTML = '';
-    setStatus('Dominaste las 5 decisiones de la cocina. Ahora ármalas sin pistas en <b>N2 · Constructor</b>.', 'ok');
+    setStatus('Dominaste las decisiones guiadas. Ahora ármalas sin pistas en <b>N2 · Constructor</b>.', 'ok');
     setButtons([
-      { label: '🧱 Subir a N2 · Constructor →', key: 'N', cls: 'primary', fn: () => openN2('02') },
+      { label: '🧱 Subir a N2 · Constructor →', key: 'N', cls: 'primary', fn: () => openN2(curStage) },
       { label: '← Volver a la Ruta', key: 'M', fn: () => showView('viewMenu') }
     ]);
     return;
   }
-  const q = N1_02[n1_02i];
+  const q = list[n1_02i];
   stepLbl.textContent = 'DECISIÓN';
-  ctxTitle.textContent = `🔀 ${q.ctx}`;
+  ctxTitle.textContent = `🧱 ${q.ctx}`;
   ctxOrder.textContent = `${n1_02i + (n1_02Done ? 1 : 0)} / 5`;
-  $('#rowHire').innerHTML = n1_02Done ? q.legos().join('') : L('elige la condición correcta…');
+  $('#rowHire').innerHTML = n1_02Done ? q.legos().join('') : L('elige el bloque correcto…');
   $('#rowVar').innerHTML = ''; $('#rowProc').innerHTML = ''; $('#rowClose').innerHTML = '';
   if (!n1_02Done) {
     setStatus(q.ask);
@@ -592,19 +644,19 @@ function renderN1_02() {
       label: o.lbl, key: String(idx + 1), fn: () => {
         if (!o.ok) { setStatus(`❌ ${o.err}`, 'err'); return; }
         n1_02Done = true;
-        mark('02', 'n1', n1_02i);
-        setStatus('✅ <b>¡Decisión lógica exacta!</b> Así queda el bloque en Java.', 'ok');
-        renderN1_02();
+        mark(sk(), 'n1', n1_02i);
+        setStatus('✅ <b>¡Exacto!</b> Así queda el bloque.', 'ok');
+        renderN1_Quiz();
       }
     })));
   } else {
-    setButtons([{ label: n1_02i + 1 < N1_02.length ? 'Siguiente decisión →' : 'Completar N1 →', key: 'N', cls: 'primary', fn: () => { n1_02i++; n1_02Done = false; renderN1_02(); } }]);
+    setButtons([{ label: n1_02i + 1 < list.length ? 'Siguiente paso →' : 'Completar N1 →', key: 'N', cls: 'primary', fn: () => { n1_02i++; n1_02Done = false; renderN1_Quiz(); } }]);
   }
 }
 
 function renderN1() {
-  if (curStage === '02') renderN1_02();
-  else renderN1_01();
+  if (sk() === 'java-01') renderN1_01();
+  else renderN1_Quiz();
 }
 
 function resetN1() {
@@ -617,24 +669,31 @@ function openN1(st = '01') { curStage = st; resetN1(); showView('viewFlow'); }
 
 /* ================= NIVEL 2: CONSTRUCTOR (FICHAS MEZCLADAS) ================= */
 const N2_DATA = {
-  '01': [
+  'java-01': [
     { prompt: 'Tu restaurante acaba de abrir. <b>Contrata un <code>Scanner</code> llamado <code>sc</code></b> conectado al teclado:', ans: ['Scanner', 'sc', '=', 'new Scanner(', 'System.in', ');'], traps: ['System.out', 'String', 'Scanner('] },
     { prompt: 'El cliente pide <code>pizza</code>. <b>Declara <code>plato</code> y léelo con <code>sc</code></b>:', ans: ['String', 'plato', '=', 'sc.nextLine()', ';'], traps: ['int', 'sc.nextInt()', 'double'] },
     { prompt: 'El cliente pide <code>3</code> porciones. <b>Declara <code>porciones</code> y léelo con <code>sc</code></b>:', ans: ['int', 'porciones', '=', 'sc.nextInt()', ';'], traps: ['String', 'sc.nextDouble()', 'sc.nextLine()'] },
     { prompt: 'El cliente deja <code>4.50</code> de propina. <b>Declara <code>propina</code> y léelo con <code>sc</code></b>:', ans: ['double', 'propina', '=', 'sc.nextDouble()', ';'], traps: ['int', 'sc.nextInt()', 'boolean'] },
     { prompt: 'El cliente responde <code>true</code> (para llevar). <b>Declara <code>paraLlevar</code> y léelo con <code>sc</code></b>:', ans: ['boolean', 'paraLlevar', '=', 'sc.nextBoolean()', ';'], traps: ['String', 'sc.nextLine()', 'int'] }
   ],
-  '02': [
+  'java-02': [
     { prompt: 'Solo mayores de edad pueden pedir bebida +18. <b>Arma la condición <code>if</code></b>:', ans: ['if', '(edad >= 18)', '{'], traps: ['=', 'edad.equals(18)', ';'] },
     { prompt: 'Si no se cumplió el <code>if</code> anterior, <b>abre el camino alternativo</b>:', ans: ['}', 'else', '{'], traps: ['else if', 'if', ';'] },
     { prompt: 'El cliente pidió <code>plato</code>. <b>Compara si es exactamente <code>"pizza"</code></b>:', ans: ['if', '(plato.equals("pizza"))', '{'], traps: ['plato == "pizza"', 'plato = "pizza"', ';'] },
     { prompt: 'Descuento solo si <b>es VIP Y su compra supera 50</b>. Arma el <code>if</code>:', ans: ['if', '(esVip && total > 50)', '{'], traps: ['esVip || total > 50', 'esVip & total > 50', 'else'] },
     { prompt: 'El cliente eligió <code>opcion</code> del menú. <b>Abre el <code>switch</code></b>:', ans: ['switch', '(opcion)', '{'], traps: ['if', 'case', 'for'] }
+  ],
+  'sql-01': [
+    { prompt: 'Abre la creación de la tabla <code>ordenes</code> en SQL:', ans: ['CREATE TABLE', 'ordenes', '('], traps: ['NEW TABLE', 'SELECT', ';'] },
+    { prompt: 'Define la columna <code>id</code> como entero y clave primaria:', ans: ['id', 'INT', 'PRIMARY KEY', ','], traps: ['VARCHAR', 'UNIQUE KEY', ';'] },
+    { prompt: 'Define la columna <code>plato</code> para texto de hasta 60 caracteres:', ans: ['plato', 'VARCHAR(60)', ','], traps: ['INT', 'STRING', 'BOOLEAN'] },
+    { prompt: 'Define la columna <code>propina</code> para dinero con 2 decimales:', ans: ['propina', 'DECIMAL(6,2)', ','], traps: ['INT', 'VARCHAR(60)', 'BOOLEAN'] },
+    { prompt: 'Define <code>para_llevar</code> (sí/no) y cierra la tabla:', ans: ['para_llevar', 'BOOLEAN', ');'], traps: ['INT', 'VARCHAR(10)', 'CREATE'] }
   ]
 };
 
 let n2i = 0, n2PoolArr = [], n2Picked = [], n2Solved = false;
-const n2Tasks = () => N2_DATA[curStage];
+const n2Tasks = () => N2_DATA[sk()];
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -650,7 +709,7 @@ function loadN2Task() {
   n2Picked = [];
   n2PoolArr = shuffle([...t.ans, ...t.traps]).map((txt, idx) => ({ id: idx, txt }));
   $('#n2Lbl').textContent = `RETO ${n2i + 1} / ${tasks.length}`;
-  $('#n2Score').textContent = `${cnt(curStage, 'n2')} / ${tasks.length}`;
+  $('#n2Score').textContent = `${cnt(sk(), 'n2')} / ${tasks.length}`;
   $('#n2Build').className = 'build-zone';
   setN2Status(t.prompt);
   renderN2Zones();
@@ -725,8 +784,8 @@ function checkN2() {
     return;
   }
   n2Solved = true;
-  mark(curStage, 'n2', n2i);
-  $('#n2Score').textContent = `${cnt(curStage, 'n2')} / ${tasks.length}`;
+  mark(sk(), 'n2', n2i);
+  $('#n2Score').textContent = `${cnt(sk(), 'n2')} / ${tasks.length}`;
   $('#n2Build').className = 'build-zone ok';
   setN2Status(`✅ <b>¡Exacto!</b> Armaste <code>${ans.join(' ')}</code> sin pistas.`, 'ok');
   renderN2Buttons();
@@ -734,7 +793,7 @@ function checkN2() {
 
 function openN2(st = '01') {
   curStage = st;
-  n2i = PROG[curStage].n2.findIndex(v => !v);
+  n2i = PROG[sk()].n2.findIndex(v => !v);
   if (n2i === -1) n2i = 0;
   showView('viewN2');
   loadN2Task();
@@ -742,24 +801,31 @@ function openN2(st = '01') {
 
 /* ================= NIVEL 3: DEPURADOR (ARREGLA EL BUG REAL) ================= */
 const N3_DATA = {
-  '01': [
+  'java-01': [
     { prompt: 'Este programa intenta importar <code>Scanner</code>, pero Java lanza <b>cannot find symbol</b>. Toca el bloque roto:', tokens: ['import', 'java.util.String', ';'], bugIdx: 1, fix: 'java.util.Scanner', opts: ['java.util.Scanner', 'java.lang.Scanner', 'java.io.Scanner', 'java.util.System'], why: '<code>Scanner</code> vive en el paquete <code>java.util</code>: sin <code>import java.util.Scanner;</code> Java no lo reconoce.' },
     { prompt: 'El mesero <code>sc</code> no logra escuchar al cliente (teclado). Toca el bloque equivocado:', tokens: ['Scanner', 'sc', '=', 'new Scanner(', 'System.out', ');'], bugIdx: 4, fix: 'System.in', opts: ['System.in', 'Scanner.in', '"teclado"', 'System.err'], why: '<code>System.out</code> es salida (pantalla). Para escuchar al teclado debes pasar <code>System.in</code>.' },
     { prompt: 'Error de compilación al contratar al mesero: falta crear el objeto real. Toca el bloque roto:', tokens: ['Scanner', 'sc', '=', 'Scanner(', 'System.in', ');'], bugIdx: 3, fix: 'new Scanner(', opts: ['new Scanner(', 'open Scanner(', 'create Scanner(', 'static Scanner('], why: 'Sin la palabra <code>new</code> no se instancia el objeto en memoria.' },
     { prompt: 'El cliente pide <code>3</code> porciones, pero esta línea no compila por incompatibilidad de tipos. Toca el bloque roto:', tokens: ['int', 'porciones', '=', 'sc.nextLine()', ';'], bugIdx: 3, fix: 'sc.nextInt()', opts: ['sc.nextInt()', 'sc.nextDouble()', 'sc.nextBoolean()', 'sc.close()'], why: '<code>sc.nextLine()</code> devuelve texto (<code>String</code>), pero <code>porciones</code> es <code>int</code>.' },
     { prompt: 'El cliente deja <code>4.50</code> de propina, pero Java marca error de tipos. Toca el bloque roto:', tokens: ['int', 'propina', '=', 'sc.nextDouble()', ';'], bugIdx: 0, fix: 'double', opts: ['double', 'String', 'boolean', 'Scanner'], why: '<code>sc.nextDouble()</code> devuelve decimales: la variable debe ser <code>double</code>, no <code>int</code>.' }
   ],
-  '02': [
+  'java-02': [
     { prompt: 'Error de compilación: en lugar de comparar si <code>edad</code> es 18, la está asignando. Toca el bloque roto:', tokens: ['if', '(', 'edad = 18', ')', '{'], bugIdx: 2, fix: 'edad == 18', opts: ['edad == 18', 'edad.equals(18)', 'edad := 18', 'edad === 18'], why: 'En Java <code>=</code> asigna un valor; para comparar igualdad numérica se usa <code>==</code>.' },
     { prompt: 'Este <code>if</code> falla al comparar texto en Java. Toca el bloque equivocado:', tokens: ['if', '(', 'plato == "pizza"', ')', '{'], bugIdx: 2, fix: 'plato.equals("pizza")', opts: ['plato.equals("pizza")', 'plato = "pizza"', 'plato === "pizza"', '"pizza" == plato'], why: 'Los <code>String</code> se comparan por contenido con <code>.equals()</code>, no con <code>==</code>.' },
     { prompt: 'El restaurante entra al bloque incluso si <code>edad</code> es 10 por culpa de un carácter extra. Toca el bloque roto:', tokens: ['if', '(edad >= 18)', ';', '{', 'servir();', '}'], bugIdx: 2, fix: ' ', opts: [' ', 'then', ':', '&&'], why: 'Un <code>;</code> justo después del <code>if (...)</code> cierra la condición vacía y rompe la lógica.' },
     { prompt: 'El restaurante abre de 8 a 22, pero esta condición deja pasar cualquier hora. Toca el operador roto:', tokens: ['if', '(hora >= 8', '||', 'hora <= 22)', '{'], bugIdx: 2, fix: '&&', opts: ['&&', '==', '!=', '!'], why: 'Para exigir que se cumplan ambas condiciones a la vez (rango 8..22), debes usar <code>&&</code>.' },
     { prompt: 'Al elegir <code>case 1</code> también ejecuta el <code>case 2</code> por accidente. Toca qué falta al final del caso:', tokens: ['case 1:', 'servirPizza();', 'continue;', 'case 2:'], bugIdx: 2, fix: 'break;', opts: ['break;', 'return;', 'else;', 'stop;'], why: 'Sin <code>break;</code>, un <code>switch</code> sigue ejecutando el siguiente <code>case</code> en cascada.' }
+  ],
+  'sql-01': [
+    { prompt: 'Error de sintaxis SQL al intentar crear la tabla <code>ordenes</code>. Toca el bloque roto:', tokens: ['CREATE', 'ordenes', '(', 'id INT PRIMARY KEY', ');'], bugIdx: 1, fix: 'TABLE ordenes', opts: ['TABLE ordenes', 'INTO ordenes', 'DATABASE ordenes', 'ROW ordenes'], why: 'En SQL siempre debes indicar qué objeto creas: <code>CREATE TABLE ordenes</code>.' },
+    { prompt: 'El campo <code>id</code> permite duplicados y nulos por error de diseño. Toca el bloque roto:', tokens: ['id', 'INT', 'NULL', ','], bugIdx: 2, fix: 'PRIMARY KEY', opts: ['PRIMARY KEY', 'VARCHAR(10)', 'DEFAULT 0', 'BOOLEAN'], why: '<code>PRIMARY KEY</code> garantiza que cada fila tenga un identificador único y obligatorio.' },
+    { prompt: 'Al insertar <code>"pizza"</code> en <code>plato</code>, la base de datos falla. Toca el bloque roto:', tokens: ['plato', 'INT', ','], bugIdx: 1, fix: 'VARCHAR(60)', opts: ['VARCHAR(60)', 'BOOLEAN', 'DECIMAL(6,2)', 'PRIMARY KEY'], why: 'El nombre de un plato es texto: necesita <code>VARCHAR(60)</code>, no <code>INT</code>.' },
+    { prompt: 'Al guardar propinas de <code>4.50</code>, la base de datos trunca los centavos a <code>4</code>. Toca el bloque roto:', tokens: ['propina', 'INT', ','], bugIdx: 1, fix: 'DECIMAL(6,2)', opts: ['DECIMAL(6,2)', 'VARCHAR(10)', 'BOOLEAN', 'PRIMARY KEY'], why: 'Para dinero con decimales exactos se usa <code>DECIMAL(6,2)</code>, no <code>INT</code>.' },
+    { prompt: 'Error de sintaxis al final de <code>CREATE TABLE</code>: hay una coma sobrante antes de cerrar. Toca el bloque roto:', tokens: ['CREATE TABLE ordenes (', 'id INT PRIMARY KEY,', 'plato VARCHAR(60)', ',', ');'], bugIdx: 3, fix: ' ', opts: [' ', ';', 'NULL', 'INT'], why: 'La última columna antes de <code>);</code> no lleva coma; esa coma extra rompe la consulta.' }
   ]
 };
 
 let n3i = 0, n3Found = false, n3Fixed = false;
-const n3Bugs = () => N3_DATA[curStage];
+const n3Bugs = () => N3_DATA[sk()];
 
 function setN3Status(msg, cls = '') { const el = $('#n3Status'); el.className = 'status ' + cls; el.innerHTML = msg; }
 
@@ -767,7 +833,7 @@ function loadN3Bug() {
   const bugs = n3Bugs(), b = bugs[n3i];
   n3Found = false; n3Fixed = false;
   $('#n3Lbl').textContent = `BUG ${n3i + 1} / ${bugs.length}`;
-  $('#n3Score').textContent = `${cnt(curStage, 'n3')} / ${bugs.length}`;
+  $('#n3Score').textContent = `${cnt(sk(), 'n3')} / ${bugs.length}`;
   $('#n3Code').className = 'build-zone';
   setN3Status(b.prompt);
   renderN3();
@@ -809,8 +875,8 @@ function renderN3() {
           return;
         }
         n3Fixed = true;
-        mark(curStage, 'n3', n3i);
-        $('#n3Score').textContent = `${cnt(curStage, 'n3')} / ${bugs.length}`;
+        mark(sk(), 'n3', n3i);
+        $('#n3Score').textContent = `${cnt(sk(), 'n3')} / ${bugs.length}`;
         $('#n3Code').className = 'build-zone ok';
         setN3Status(`✅ <b>¡Bug corregido!</b> ${b.why}`, 'ok');
         renderN3();
@@ -833,7 +899,7 @@ function renderN3() {
 
 function openN3(st = '01') {
   curStage = st;
-  n3i = PROG[curStage].n3.findIndex(v => !v);
+  n3i = PROG[sk()].n3.findIndex(v => !v);
   if (n3i === -1) n3i = 0;
   showView('viewN3');
   loadN3Bug();
@@ -841,7 +907,7 @@ function openN3(st = '01') {
 
 /* ================= NIVEL 4: EN FRÍO (CERO OPCIONES) ================= */
 const N4_DATA = {
-  '01': [
+  'java-01': [
     {
       prompt: 'Tu programa necesita conocer al mesero <code>Scanner</code>. Escribe la línea de importación desde cero:',
       hints: ['Empieza con la palabra clave para traer una clase de otro paquete.', 'El paquete es <code>java.util</code> y termina con punto y coma.'],
@@ -907,7 +973,7 @@ const N4_DATA = {
       }
     }
   ],
-  '02': [
+  'java-02': [
     {
       prompt: 'Escribe la cabecera del <code>if</code> para verificar si <code>edad</code> es mayor o igual a 18 (abre llave <code>{</code>):',
       hints: ['La condición va entre paréntesis después de <code>if</code>.', 'Usa <code>>=</code> y termina abriendo llave <code>{</code>.'],
@@ -961,12 +1027,65 @@ const N4_DATA = {
         return 'Escribe <code>switch (opcion) {</code>.';
       }
     }
+  ],
+  'sql-01': [
+    {
+      prompt: 'Abre la creación de la tabla <code>ordenes</code> en SQL (termina abriendo paréntesis <code>(</code>):',
+      hints: ['Usa las palabras clave <code>CREATE TABLE</code>.', 'Seguido del nombre <code>ordenes</code> y <code>(</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^create\s+ordenes/i.test(s)) return 'Falta <code>TABLE</code>: es <code>CREATE TABLE ordenes (</code>.';
+        if (/^create\s+table\s+ordenes$/i.test(s)) return 'Falta abrir paréntesis <code>(</code> al final.';
+        if (/^create\s+table\s+ordenes\s*\($/i.test(s)) return true;
+        return 'Escribe <code>CREATE TABLE ordenes (</code>.';
+      }
+    },
+    {
+      prompt: 'Define la columna <code>id</code> como entero y clave primaria:',
+      hints: ['Nombre: <code>id</code>, tipo: <code>INT</code>.', 'Restricción de clave primaria: <code>PRIMARY KEY</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/\bprimary\s+key\b/i.test(s)) return 'Falta <code>PRIMARY KEY</code> para evitar duplicados.';
+        if (/^id\s+int\s+primary\s+key\s*,?$/i.test(s)) return true;
+        return 'Escribe <code>id INT PRIMARY KEY,</code>.';
+      }
+    },
+    {
+      prompt: 'Define la columna <code>plato</code> para guardar texto (ej. <code>VARCHAR(60)</code>):',
+      hints: ['En SQL el texto variable se define con <code>VARCHAR(tamaño)</code>.', 'Ejemplo: <code>plato VARCHAR(60),</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bint\b/i.test(s)) return '<code>INT</code> no guarda texto como "pizza".';
+        if (/^plato\s+varchar\s*\(\s*\d+\s*\)\s*,?$/i.test(s)) return true;
+        return 'Escribe <code>plato VARCHAR(60),</code>.';
+      }
+    },
+    {
+      prompt: 'Define la columna <code>propina</code> para dinero exacto con decimales (ej. <code>DECIMAL(6,2)</code>):',
+      hints: ['Para dinero exacto usa <code>DECIMAL(6,2)</code> (o <code>NUMERIC(6,2)</code>).', 'Ejemplo: <code>propina DECIMAL(6,2),</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bint\b/i.test(s)) return '<code>INT</code> truncaría los centavos.';
+        if (/^propina\s+(decimal|numeric)\s*\(\s*\d+\s*,\s*\d+\s*\)\s*,?$/i.test(s)) return true;
+        return 'Escribe <code>propina DECIMAL(6,2),</code>.';
+      }
+    },
+    {
+      prompt: 'Define la columna booleana <code>para_llevar</code> y cierra la tabla con <code>);</code>:',
+      hints: ['El tipo lógico en SQL es <code>BOOLEAN</code>.', 'Al ser la última columna, no lleva coma y cierra con <code>);</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/,\s*\);$/.test(s)) return 'La última columna antes de <code>);</code> no lleva coma.';
+        if (/^para_llevar\s+boolean\s*\)\s*;$/i.test(s)) return true;
+        return 'Escribe <code>para_llevar BOOLEAN );</code>.';
+      }
+    }
   ]
 };
 
 let n4i = 0, n4Hint = 0, n4Solved = false;
 const n4In = $('#n4Input');
-const n4Tasks = () => N4_DATA[curStage];
+const n4Tasks = () => N4_DATA[sk()];
 
 function setN4Status(msg, cls = '') { const el = $('#n4Status'); el.className = 'status ' + cls; el.innerHTML = msg; }
 
@@ -975,7 +1094,7 @@ function loadN4Task() {
   n4Hint = 0; n4Solved = false;
   n4In.value = ''; n4In.disabled = false; n4In.className = 'code-in';
   $('#n4Lbl').textContent = `RETO ${n4i + 1} / ${tasks.length}`;
-  $('#n4Score').textContent = `${cnt(curStage, 'n4')} / ${tasks.length}`;
+  $('#n4Score').textContent = `${cnt(sk(), 'n4')} / ${tasks.length}`;
   setN4Status(t.prompt);
   renderN4Buttons();
   setTimeout(() => n4In.focus(), 60);
@@ -1016,8 +1135,8 @@ function checkN4() {
     n4Solved = true;
     n4In.disabled = true;
     n4In.className = 'code-in ok';
-    mark(curStage, 'n4', n4i);
-    $('#n4Score').textContent = `${cnt(curStage, 'n4')} / ${tasks.length}`;
+    mark(sk(), 'n4', n4i);
+    $('#n4Score').textContent = `${cnt(sk(), 'n4')} / ${tasks.length}`;
     setN4Status('✅ <b>¡Dominado sin opciones!</b> Lo razonaste y lo produjiste desde cero.', 'ok');
     renderN4Buttons();
   } else {
@@ -1028,7 +1147,7 @@ function checkN4() {
 
 function openN4(st = '01') {
   curStage = st;
-  n4i = PROG[curStage].n4.findIndex(v => !v);
+  n4i = PROG[sk()].n4.findIndex(v => !v);
   if (n4i === -1) n4i = 0;
   showView('viewN4');
   loadN4Task();
