@@ -265,13 +265,13 @@ const COURSES = {
     { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · AND · ORDER BY · LIMIT', ready: true },
     { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: true },
     { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN · IS NULL', ready: true },
-    { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: false },
+    { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: true },
     { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
   ]
 };
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03', 'sql-04'];
+const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03', 'sql-04', 'sql-05'];
 let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
   const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
@@ -786,6 +786,63 @@ const N1_GUIDED = {
         { lbl: "HAVING c.nombre = 'Ana';", err: '<code>HAVING</code> es para grupos; aquí filtras con <code>WHERE</code>.' }
       ]
     }
+  ],
+  'sql-05': [
+    {
+      ctx: '1/5 · Contar cuántas órdenes hay (COUNT)',
+      ask: 'Al final del día quieres saber el <b>número total de órdenes</b> registradas en <code>ordenes</code>:',
+      legos: () => [L('SELECT', 'kw'), L('COUNT(*)', 'cls'), L('FROM ordenes;', 'src')],
+      opts: [
+        { lbl: 'SELECT COUNT(*) FROM ordenes;', ok: true },
+        { lbl: 'SELECT SUM(*) FROM ordenes;', err: '<code>SUM()</code> suma números de una columna; para contar filas usa <code>COUNT(*)</code>.' },
+        { lbl: 'SELECT LENGTH(*) FROM ordenes;', err: '<code>LENGTH()</code> mide caracteres de un texto, no cuenta filas.' },
+        { lbl: 'COUNT ordenes;', err: 'En SQL las funciones de agregación siempre van dentro de <code>SELECT ... FROM tabla</code>.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Sumar el dinero total (SUM)',
+      ask: 'Quieres sumar todas las propinas recibidas en la columna <code>propina</code>:',
+      legos: () => [L('SELECT', 'kw'), L('SUM(propina)', 'cls'), L('FROM ordenes;', 'src')],
+      opts: [
+        { lbl: 'SELECT SUM(propina) FROM ordenes;', ok: true },
+        { lbl: 'SELECT COUNT(propina) FROM ordenes;', err: '<code>COUNT</code> cuenta cuántas filas hay, no suma los valores.' },
+        { lbl: 'SELECT TOTAL(propina) FROM ordenes;', err: 'En SQL estándar se suma con <code>SUM(columna)</code>.' },
+        { lbl: 'SELECT AVG(propina) FROM ordenes;', err: '<code>AVG</code> saca el promedio, no el total sumado.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Calcular el promedio (AVG)',
+      ask: '¿Cuál es la <b>propina promedio</b> por orden en el restaurante?',
+      legos: () => [L('SELECT', 'kw'), L('AVG(propina)', 'cls'), L('FROM ordenes;', 'src')],
+      opts: [
+        { lbl: 'SELECT AVG(propina) FROM ordenes;', ok: true },
+        { lbl: 'SELECT MEAN(propina) FROM ordenes;', err: 'En SQL el promedio se calcula con <code>AVG()</code> (average), no <code>MEAN()</code>.' },
+        { lbl: 'SELECT SUM(propina) FROM ordenes;', err: '<code>SUM()</code> suma todo sin dividir entre el número de órdenes.' },
+        { lbl: 'SELECT MAX(propina) FROM ordenes;', err: '<code>MAX()</code> devuelve solo la propina más alta.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Contar órdenes POR plato (GROUP BY)',
+      ask: 'Quieres saber cuántas veces se pidió <b>cada plato</b> (<code>pizza</code>, <code>pasta</code>, etc.):',
+      legos: () => [L('SELECT plato, COUNT(*)', 'var'), L('FROM ordenes', 'kw'), L('GROUP BY plato;', 'src')],
+      opts: [
+        { lbl: 'SELECT plato, COUNT(*) FROM ordenes GROUP BY plato;', ok: true },
+        { lbl: 'SELECT plato, COUNT(*) FROM ordenes ORDER BY plato;', err: '<code>ORDER BY</code> ordena filas, pero sin <code>GROUP BY plato</code> SQL no sabe cómo agrupar.' },
+        { lbl: 'SELECT plato, COUNT(*) FROM ordenes WHERE plato;', err: '<code>WHERE</code> filtra filas, no agrupa por categoría.' },
+        { lbl: 'SELECT plato, COUNT(*) FROM ordenes;', err: 'Si mezclas una columna normal (<code>plato</code>) con <code>COUNT(*)</code>, debes usar <code>GROUP BY plato</code>.' }
+      ]
+    },
+    {
+      ctx: '5/5 · Filtrar grupos ya resumidos (HAVING)',
+      ask: 'Tras <code>GROUP BY plato</code>, quédate solo con los platos pedidos <b>3 o más veces</b> (<code>COUNT(*) >= 3</code>):',
+      legos: () => [L('GROUP BY plato', 'var'), L('HAVING', 'kw'), L('COUNT(*) >= 3;', 'src')],
+      opts: [
+        { lbl: 'HAVING COUNT(*) >= 3;', ok: true },
+        { lbl: 'WHERE COUNT(*) >= 3;', err: '<code>WHERE</code> se ejecuta antes de agrupar y no acepta <code>COUNT(*)</code>; para filtrar grupos usa <code>HAVING</code>.' },
+        { lbl: 'ORDER BY COUNT(*) >= 3;', err: '<code>ORDER BY</code> ordena resultados, no filtra grupos.' },
+        { lbl: 'LIMIT COUNT(*) >= 3;', err: '<code>LIMIT</code> recibe un número fijo de filas, no una condición.' }
+      ]
+    }
   ]
 };
 
@@ -881,6 +938,13 @@ const N2_DATA = {
     { prompt: 'Trae <b>todos</b> los clientes aunque no tengan órdenes:', ans: ['FROM clientes c', 'LEFT JOIN ordenes o', 'ON c.id = o.cliente_id;'], traps: ['INNER JOIN', 'WHERE', 'GROUP BY'] },
     { prompt: 'Filtra solo los clientes que <b>no</b> tienen ninguna orden tras el <code>LEFT JOIN</code>:', ans: ['WHERE', 'o.id', 'IS NULL;'], traps: ['= NULL;', '== NULL;', '= 0;'] },
     { prompt: 'Tras el <code>INNER JOIN</code>, filtra solo las órdenes de <code>\'Ana\'</code>:', ans: ['ON o.cliente_id = c.id', 'WHERE', "c.nombre = 'Ana';"], traps: ['HAVING', '==', 'AND'] }
+  ],
+  'sql-05': [
+    { prompt: 'Cuenta el <b>total de filas</b> en la tabla <code>ordenes</code>:', ans: ['SELECT', 'COUNT(*)', 'FROM', 'ordenes;'], traps: ['SUM(*)', 'LENGTH(*)', 'WHERE'] },
+    { prompt: 'Suma todas las cantidades de la columna <code>propina</code>:', ans: ['SELECT', 'SUM(propina)', 'FROM', 'ordenes;'], traps: ['COUNT(propina)', 'TOTAL(propina)', 'AVG(propina)'] },
+    { prompt: 'Calcula el <b>promedio</b> de la columna <code>propina</code>:', ans: ['SELECT', 'AVG(propina)', 'FROM', 'ordenes;'], traps: ['MEAN(propina)', 'SUM(propina)', 'MAX(propina)'] },
+    { prompt: 'Cuenta cuántas órdenes tiene <b>cada plato</b> usando agrupación:', ans: ['SELECT plato, COUNT(*)', 'FROM ordenes', 'GROUP BY', 'plato;'], traps: ['ORDER BY', 'WHERE', 'HAVING'] },
+    { prompt: 'Filtra los grupos de platos que tengan <b>3 o más</b> órdenes:', ans: ['GROUP BY plato', 'HAVING', 'COUNT(*) >= 3;'], traps: ['WHERE', 'ORDER BY', 'LIMIT'] }
   ]
 };
 
@@ -1034,6 +1098,13 @@ const N3_DATA = {
     { prompt: 'Esta consulta nunca devuelve resultados al buscar clientes sin órdenes. Toca el bloque roto:', tokens: ['SELECT c.nombre FROM clientes c', 'LEFT JOIN ordenes o ON c.id = o.cliente_id', 'WHERE o.id', '= NULL;'], bugIdx: 3, fix: 'IS NULL;', opts: ['IS NULL;', '== NULL;', '= 0;', '!= NULL;'], why: 'En SQL <code>NULL</code> se verifica con <code>IS NULL</code>, nunca con <code>= NULL</code>.' },
     { prompt: 'El <code>JOIN</code> une columnas incompatibles y nunca empareja nada. Toca el bloque equivocado:', tokens: ['FROM ordenes o', 'INNER JOIN clientes c', 'ON', 'o.plato = c.id;'], bugIdx: 3, fix: 'o.cliente_id = c.id;', opts: ['o.cliente_id = c.id;', 'o.id = c.nombre;', 'o.propina = c.id;', 'c.id = c.id;'], why: 'Debes unir la clave foránea (<code>o.cliente_id</code>) con la clave primaria (<code>c.id</code>).' },
     { prompt: 'Error de sintaxis al definir la clave foránea en <code>ordenes</code>. Toca el bloque roto:', tokens: ['cliente_id', 'INT', 'JOIN', 'clientes(id)'], bugIdx: 2, fix: 'REFERENCES', opts: ['REFERENCES', 'WHERE', 'SELECT', 'INTO'], why: 'En <code>CREATE TABLE</code>, una clave foránea apunta a otra tabla con <code>REFERENCES</code>.' }
+  ],
+  'sql-05': [
+    { prompt: 'Queremos contar cuántas filas hay en <code>ordenes</code>, pero esta función da error con <code>*</code>. Toca el bloque roto:', tokens: ['SELECT', 'SUM(*)', 'FROM ordenes;'], bugIdx: 1, fix: 'COUNT(*)', opts: ['COUNT(*)', 'AVG(*)', 'MAX(*)', 'LENGTH(*)'], why: '<code>SUM(*)</code> no es válido porque <code>*</code> no es una columna numérica; para contar filas usa <code>COUNT(*)</code>.' },
+    { prompt: 'Queremos el <b>dinero total</b> de propinas, pero esta consulta devuelve cuántas órdenes hubo. Toca el bloque equivocado:', tokens: ['SELECT', 'COUNT(propina)', 'FROM ordenes;'], bugIdx: 1, fix: 'SUM(propina)', opts: ['SUM(propina)', 'AVG(propina)', 'MIN(propina)', 'MAX(propina)'], why: '<code>COUNT</code> cuenta registros; <code>SUM(propina)</code> suma el dinero.' },
+    { prompt: 'Error en SQL estándar al calcular la propina promedio. Toca el nombre de función roto:', tokens: ['SELECT', 'MEAN(propina)', 'FROM ordenes;'], bugIdx: 1, fix: 'AVG(propina)', opts: ['AVG(propina)', 'SUM(propina)', 'COUNT(propina)', 'TOP(propina)'], why: 'En SQL la función de promedio es <code>AVG()</code>.' },
+    { prompt: 'Error al contar órdenes por plato: se usó la cláusula de ordenamiento en vez de agrupación. Toca el bloque roto:', tokens: ['SELECT plato, COUNT(*)', 'FROM ordenes', 'ORDER BY', 'plato;'], bugIdx: 2, fix: 'GROUP BY', opts: ['GROUP BY', 'WHERE', 'HAVING', 'LIMIT'], why: 'Para resumir <code>COUNT(*)</code> por cada <code>plato</code>, debes agrupar con <code>GROUP BY</code>.' },
+    { prompt: 'Error SQL: no se puede usar <code>COUNT(*)</code> en <code>WHERE</code>. Toca la cláusula rota:', tokens: ['SELECT plato, COUNT(*) FROM ordenes', 'GROUP BY plato', 'WHERE', 'COUNT(*) >= 3;'], bugIdx: 2, fix: 'HAVING', opts: ['HAVING', 'ORDER BY', 'LIMIT', 'ON'], why: 'Los resultados de funciones agregadas (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>) se filtran con <code>HAVING</code>.' }
   ]
 };
 
@@ -1452,6 +1523,58 @@ const N4_DATA = {
         if (s.includes('==')) return 'En SQL la igualdad es un solo <code>=</code>.';
         if (/^where\s+c\.nombre\s*=\s*'ana'\s*;?$/i.test(s)) return true;
         return "Escribe <code>WHERE c.nombre = 'Ana';</code>.";
+      }
+    }
+  ],
+  'sql-05': [
+    {
+      prompt: 'Cuenta el número total de filas en la tabla <code>ordenes</code>:',
+      hints: ['Usa la función <code>COUNT(*)</code>.', 'Estructura: <code>SELECT COUNT(*) FROM ordenes;</code>'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bsum\b/i.test(s)) return '<code>SUM</code> suma valores; para contar filas usa <code>COUNT(*)</code>.';
+        if (/^select\s+count\s*\(\s*\*\s*\)\s+from\s+ordenes\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT COUNT(*) FROM ordenes;</code>.';
+      }
+    },
+    {
+      prompt: 'Suma el total de dinero de la columna <code>propina</code> en <code>ordenes</code>:',
+      hints: ['Usa <code>SUM(propina)</code>.', 'Estructura: <code>SELECT SUM(propina) FROM ordenes;</code>'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bcount\b/i.test(s)) return '<code>COUNT</code> cuenta filas, no suma montos.';
+        if (/^select\s+sum\s*\(\s*propina\s*\)\s+from\s+ordenes\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT SUM(propina) FROM ordenes;</code>.';
+      }
+    },
+    {
+      prompt: 'Calcula el promedio de <code>propina</code> en la tabla <code>ordenes</code>:',
+      hints: ['En SQL el promedio es <code>AVG(columna)</code>.', 'Estructura: <code>SELECT AVG(propina) FROM ordenes;</code>'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\bmean\b/i.test(s)) return 'En SQL estándar es <code>AVG</code>, no <code>MEAN</code>.';
+        if (/^select\s+avg\s*\(\s*propina\s*\)\s+from\s+ordenes\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT AVG(propina) FROM ordenes;</code>.';
+      }
+    },
+    {
+      prompt: 'Muestra cada <code>plato</code> junto con su <code>COUNT(*)</code> agrupando por <code>plato</code>:',
+      hints: ['Usa <code>SELECT plato, COUNT(*) FROM ordenes GROUP BY plato;</code>', 'Toda columna no agregada del <code>SELECT</code> debe ir en <code>GROUP BY</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/\bgroup\s+by\s+plato\b/i.test(s)) return 'Falta <code>GROUP BY plato</code> para agrupar por plato.';
+        if (/^select\s+plato\s*,\s*count\s*\(\s*\*\s*\)\s+from\s+ordenes\s+group\s+by\s+plato\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT plato, COUNT(*) FROM ordenes GROUP BY plato;</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe la cláusula para filtrar grupos que tengan <code>COUNT(*) >= 3</code>:',
+      hints: ['No puedes usar <code>WHERE</code> con <code>COUNT(*)</code>.', 'Usa <code>HAVING COUNT(*) >= 3;</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^where\b/i.test(s)) return '<code>WHERE</code> filtra filas antes de agrupar; para grupos usa <code>HAVING</code>.';
+        if (/^having\s+count\s*\(\s*\*\s*\)\s*>=\s*3\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>HAVING COUNT(*) >= 3;</code>.';
       }
     }
   ]
