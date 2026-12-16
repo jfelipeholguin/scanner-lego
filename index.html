@@ -262,7 +262,7 @@ const COURSES = {
   ],
   sql: [
     { id: '01', title: 'Tablas y Tipos de Datos', goal: 'CREATE TABLE · INT · VARCHAR · DECIMAL · PRIMARY KEY', ready: true },
-    { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · ORDER BY · LIMIT', ready: false },
+    { id: '02', title: 'Consultas (SELECT)', goal: 'SELECT · WHERE · AND · ORDER BY · LIMIT', ready: true },
     { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: false },
     { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN', ready: false },
     { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: false },
@@ -271,7 +271,7 @@ const COURSES = {
 };
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-const READY_KEYS = ['java-01', 'java-02', 'sql-01'];
+const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02'];
 let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
   const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
@@ -615,6 +615,63 @@ const N1_GUIDED = {
         { lbl: 'para_llevar VARCHAR(5) );', err: 'No guardes sí/no como texto si SQL tiene <code>BOOLEAN</code>.' }
       ]
     }
+  ],
+  'sql-02': [
+    {
+      ctx: '1/5 · Elegir solo las columnas que necesitas',
+      ask: 'Quieres ver únicamente <code>plato</code> y <code>propina</code> de la tabla <code>ordenes</code>:',
+      legos: () => [L('SELECT', 'kw'), L('plato, propina', 'var'), L('FROM', 'kw'), L('ordenes;', 'src')],
+      opts: [
+        { lbl: 'SELECT plato, propina FROM ordenes;', ok: true },
+        { lbl: 'FROM ordenes SELECT plato, propina;', err: 'En SQL siempre se escribe <code>SELECT ... FROM tabla</code>.' },
+        { lbl: 'GET plato, propina FROM ordenes;', err: 'En SQL se consulta con <code>SELECT</code>, no con <code>GET</code>.' },
+        { lbl: 'SELECT * FROM plato, propina;', err: 'En <code>FROM</code> va el nombre de la tabla (<code>ordenes</code>), no las columnas.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Filtrar filas con WHERE',
+      ask: 'La cocina quiere ver solo las órdenes donde <code>plato</code> sea <code>\'pizza\'</code>:',
+      legos: () => [L('SELECT * FROM ordenes', 'kw'), L('WHERE', 'cls'), L("plato = 'pizza';", 'src')],
+      opts: [
+        { lbl: "WHERE plato = 'pizza';", ok: true },
+        { lbl: "WHERE plato == 'pizza';", err: 'A diferencia de Java, en SQL la comparación de igualdad es un solo <code>=</code>.' },
+        { lbl: "IF plato = 'pizza';", err: 'En consultas SQL las filas se filtran con <code>WHERE</code>, no con <code>IF</code>.' },
+        { lbl: "HAVING plato = 'pizza';", err: '<code>HAVING</code> filtra grupos (<code>GROUP BY</code>); para filas sueltas usa <code>WHERE</code>.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Dos condiciones con AND',
+      ask: 'Busca órdenes con <code>propina >= 5</code> <b>Y</b> que sean <code>para_llevar = TRUE</code>:',
+      legos: () => [L('WHERE', 'cls'), L('propina >= 5', 'var'), L('AND', 'kw'), L('para_llevar = TRUE;', 'src')],
+      opts: [
+        { lbl: 'WHERE propina >= 5 AND para_llevar = TRUE;', ok: true },
+        { lbl: 'WHERE propina >= 5 && para_llevar = TRUE;', err: 'En SQL estándar se escribe <code>AND</code> (en palabras), no <code>&&</code>.' },
+        { lbl: 'WHERE propina >= 5 OR para_llevar = TRUE;', err: '<code>OR</code> trae cualquiera de las dos; necesitas que se cumplan <b>ambas</b> (<code>AND</code>).' },
+        { lbl: 'WHERE propina >= 5, para_llevar = TRUE;', err: 'Las condiciones en <code>WHERE</code> se unen con <code>AND</code> o <code>OR</code>, no con coma.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Ordenar de mayor a menor (ORDER BY)',
+      ask: 'Muestra todas las órdenes poniendo primero las de <b>mayor propina</b>:',
+      legos: () => [L('SELECT * FROM ordenes', 'kw'), L('ORDER BY', 'cls'), L('propina DESC;', 'src')],
+      opts: [
+        { lbl: 'ORDER BY propina DESC;', ok: true },
+        { lbl: 'ORDER BY propina ASC;', err: '<code>ASC</code> ordena de menor a mayor; para mayor primero usa <code>DESC</code>.' },
+        { lbl: 'SORT BY propina DESC;', err: 'En SQL estándar la cláusula es <code>ORDER BY</code>, no <code>SORT BY</code>.' },
+        { lbl: 'GROUP BY propina DESC;', err: '<code>GROUP BY</code> agrupa filas; para ordenar usa <code>ORDER BY</code>.' }
+      ]
+    },
+    {
+      ctx: '5/5 · Traer solo el Top 3 (LIMIT)',
+      ask: 'De las órdenes ordenadas por mayor propina, quédate solo con las <b>3 primeras</b>:',
+      legos: () => [L('ORDER BY propina DESC', 'cls'), L('LIMIT 3;', 'kw')],
+      opts: [
+        { lbl: 'ORDER BY propina DESC LIMIT 3;', ok: true },
+        { lbl: 'LIMIT 3 ORDER BY propina DESC;', err: '<code>LIMIT</code> siempre va al final, después de <code>ORDER BY</code>.' },
+        { lbl: 'WHERE LIMIT = 3;', err: '<code>LIMIT</code> es una cláusula propia, no va dentro de <code>WHERE</code>.' },
+        { lbl: 'ORDER BY propina TOP 3;', err: 'En PostgreSQL/MySQL/SQLite se usa <code>LIMIT 3</code> al final.' }
+      ]
+    }
   ]
 };
 
@@ -689,6 +746,13 @@ const N2_DATA = {
     { prompt: 'Define la columna <code>plato</code> para texto de hasta 60 caracteres:', ans: ['plato', 'VARCHAR(60)', ','], traps: ['INT', 'STRING', 'BOOLEAN'] },
     { prompt: 'Define la columna <code>propina</code> para dinero con 2 decimales:', ans: ['propina', 'DECIMAL(6,2)', ','], traps: ['INT', 'VARCHAR(60)', 'BOOLEAN'] },
     { prompt: 'Define <code>para_llevar</code> (sí/no) y cierra la tabla:', ans: ['para_llevar', 'BOOLEAN', ');'], traps: ['INT', 'VARCHAR(10)', 'CREATE'] }
+  ],
+  'sql-02': [
+    { prompt: 'Consulta solo las columnas <code>plato</code> y <code>propina</code> de la tabla <code>ordenes</code>:', ans: ['SELECT', 'plato, propina', 'FROM', 'ordenes;'], traps: ['GET', '*', 'WHERE'] },
+    { prompt: 'Trae todas las órdenes donde <code>plato</code> sea <code>\'pizza\'</code>:', ans: ['SELECT *', 'FROM ordenes', 'WHERE', "plato = 'pizza';"], traps: ['==', 'HAVING', 'IF'] },
+    { prompt: 'Filtra órdenes con <code>propina >= 5</code> <b>Y</b> <code>para_llevar = TRUE</code>:', ans: ['WHERE', 'propina >= 5', 'AND', 'para_llevar = TRUE;'], traps: ['&&', 'OR', ','] },
+    { prompt: 'Ordena todas las órdenes de <b>mayor a menor</b> propina:', ans: ['SELECT *', 'FROM ordenes', 'ORDER BY', 'propina DESC;'], traps: ['ASC;', 'SORT BY', 'GROUP BY'] },
+    { prompt: 'Trae solo el <b>Top 3</b> de órdenes con mayor propina:', ans: ['SELECT * FROM ordenes', 'ORDER BY propina DESC', 'LIMIT 3;'], traps: ['WHERE', 'ASC', 'TOP 3'] }
   ]
 };
 
@@ -821,6 +885,13 @@ const N3_DATA = {
     { prompt: 'Al insertar <code>"pizza"</code> en <code>plato</code>, la base de datos falla. Toca el bloque roto:', tokens: ['plato', 'INT', ','], bugIdx: 1, fix: 'VARCHAR(60)', opts: ['VARCHAR(60)', 'BOOLEAN', 'DECIMAL(6,2)', 'PRIMARY KEY'], why: 'El nombre de un plato es texto: necesita <code>VARCHAR(60)</code>, no <code>INT</code>.' },
     { prompt: 'Al guardar propinas de <code>4.50</code>, la base de datos trunca los centavos a <code>4</code>. Toca el bloque roto:', tokens: ['propina', 'INT', ','], bugIdx: 1, fix: 'DECIMAL(6,2)', opts: ['DECIMAL(6,2)', 'VARCHAR(10)', 'BOOLEAN', 'PRIMARY KEY'], why: 'Para dinero con decimales exactos se usa <code>DECIMAL(6,2)</code>, no <code>INT</code>.' },
     { prompt: 'Error de sintaxis al final de <code>CREATE TABLE</code>: hay una coma sobrante antes de cerrar. Toca el bloque roto:', tokens: ['CREATE TABLE ordenes (', 'id INT PRIMARY KEY,', 'plato VARCHAR(60)', ',', ');'], bugIdx: 3, fix: ' ', opts: [' ', ';', 'NULL', 'INT'], why: 'La última columna antes de <code>);</code> no lleva coma; esa coma extra rompe la consulta.' }
+  ],
+  'sql-02': [
+    { prompt: 'Esta consulta falla al comparar <code>plato</code> porque usa sintaxis de Java en vez de SQL. Toca el bloque roto:', tokens: ['SELECT *', 'FROM ordenes', 'WHERE', 'plato', '==', "'pizza';"], bugIdx: 4, fix: '=', opts: ['=', '===', '!=', 'AND'], why: 'En SQL la igualdad se compara con un solo <code>=</code>, no con <code>==</code>.' },
+    { prompt: 'Esta consulta intenta filtrar filas con <code>propina > 5</code>, pero usa la cláusula equivocada. Toca el bloque roto:', tokens: ['SELECT *', 'FROM ordenes', 'HAVING', 'propina > 5;'], bugIdx: 2, fix: 'WHERE', opts: ['WHERE', 'ORDER BY', 'LIMIT', 'IF'], why: '<code>WHERE</code> filtra filas individuales; <code>HAVING</code> solo se usa con <code>GROUP BY</code>.' },
+    { prompt: 'Error de sintaxis: se usó el operador de Java para unir dos condiciones en SQL. Toca el bloque roto:', tokens: ['SELECT * FROM ordenes', 'WHERE propina >= 5', '&&', 'para_llevar = TRUE;'], bugIdx: 2, fix: 'AND', opts: ['AND', 'OR', ',', '=='], why: 'En SQL las condiciones se combinan con la palabra <code>AND</code>, no con <code>&&</code>.' },
+    { prompt: 'Queremos las propinas <b>más altas primero</b>, pero salen las más bajas primero. Toca el bloque equivocado:', tokens: ['SELECT *', 'FROM ordenes', 'ORDER BY propina', 'ASC;'], bugIdx: 3, fix: 'DESC;', opts: ['DESC;', 'LIMIT 1;', 'WHERE;', 'AND;'], why: '<code>DESC</code> ordena de forma descendente (mayor a menor).' },
+    { prompt: 'La consulta falla porque las cláusulas finales están en orden incorrecto. Toca qué debe ir después de <code>ORDER BY</code>:', tokens: ['SELECT * FROM ordenes', 'LIMIT 3', 'ORDER BY propina DESC;'], bugIdx: 1, fix: 'ORDER BY propina DESC', opts: ['ORDER BY propina DESC', 'WHERE propina > 0', 'GROUP BY propina', 'FROM ordenes'], why: 'En SQL primero ordenas (<code>ORDER BY</code>) y al final recortas el resultado (<code>LIMIT</code>).' }
   ]
 };
 
@@ -1078,6 +1149,61 @@ const N4_DATA = {
         if (/,\s*\);$/.test(s)) return 'La última columna antes de <code>);</code> no lleva coma.';
         if (/^para_llevar\s+boolean\s*\)\s*;$/i.test(s)) return true;
         return 'Escribe <code>para_llevar BOOLEAN );</code>.';
+      }
+    }
+  ],
+  'sql-02': [
+    {
+      prompt: 'Consulta solo las columnas <code>plato</code> y <code>propina</code> de la tabla <code>ordenes</code>:',
+      hints: ['Estructura: <code>SELECT col1, col2 FROM tabla;</code>', 'Las columnas son <code>plato, propina</code> y la tabla es <code>ordenes</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/^select\b/i.test(s)) return 'Toda consulta empieza con <code>SELECT</code>.';
+        if (!/\bfrom\s+ordenes\b/i.test(s)) return 'Indica la tabla con <code>FROM ordenes</code>.';
+        if (/^select\s+plato\s*,\s*propina\s+from\s+ordenes\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT plato, propina FROM ordenes;</code>.';
+      }
+    },
+    {
+      prompt: 'Trae todas las columnas (<code>*</code>) de <code>ordenes</code> donde <code>plato</code> sea igual a <code>\'pizza\'</code>:',
+      hints: ['Usa <code>SELECT * FROM ordenes WHERE ...</code>', 'En SQL la igualdad es <code>=</code> y el texto va entre comillas simples <code>\'pizza\'</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (s.includes('==')) return 'En SQL la igualdad es un solo <code>=</code>, no <code>==</code>.';
+        if (/\bhaving\b/i.test(s)) return 'Para filtrar filas usa <code>WHERE</code>, no <code>HAVING</code>.';
+        if (/^select\s+\*\s+from\s+ordenes\s+where\s+plato\s*=\s*'pizza'\s*;?$/i.test(s)) return true;
+        return "Escribe <code>SELECT * FROM ordenes WHERE plato = 'pizza';</code>.";
+      }
+    },
+    {
+      prompt: 'Trae todo de <code>ordenes</code> donde <code>propina >= 5</code> <b>Y</b> <code>para_llevar = TRUE</code>:',
+      hints: ['Une ambas condiciones con <code>AND</code> (en palabras).', 'Estructura: <code>SELECT * FROM ordenes WHERE ... AND ...;</code>'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (s.includes('&&')) return 'En SQL se usa <code>AND</code>, no <code>&&</code>.';
+        if (/\bor\b/i.test(s)) return '<code>OR</code> es "O"; aquí necesitas <code>AND</code>.';
+        if (/^select\s+\*\s+from\s+ordenes\s+where\s+(propina\s*>=\s*5\s+and\s+para_llevar\s*=\s*true|para_llevar\s*=\s*true\s+and\s+propina\s*>=\s*5)\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT * FROM ordenes WHERE propina >= 5 AND para_llevar = TRUE;</code>.';
+      }
+    },
+    {
+      prompt: 'Trae todas las filas de <code>ordenes</code> ordenadas por <code>propina</code> de <b>mayor a menor</b>:',
+      hints: ['La cláusula de ordenamiento es <code>ORDER BY columna DESC</code>.', 'No uses <code>ASC</code> porque eso pone las menores primero.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/\basc\b/i.test(s)) return '<code>ASC</code> es ascendente (menor a mayor); usa <code>DESC</code>.';
+        if (/^select\s+\*\s+from\s+ordenes\s+order\s+by\s+propina\s+desc\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT * FROM ordenes ORDER BY propina DESC;</code>.';
+      }
+    },
+    {
+      prompt: 'Trae solo las <b>3</b> órdenes con mayor <code>propina</code> (ordena con <code>ORDER BY ... DESC</code> y limita con <code>LIMIT 3</code>):',
+      hints: ['<code>LIMIT 3</code> siempre va al final, después de <code>ORDER BY propina DESC</code>.', 'Estructura: <code>SELECT * FROM ordenes ORDER BY propina DESC LIMIT 3;</code>'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/limit\s+3\s+order\s+by/i.test(s)) return '<code>LIMIT</code> siempre va al final, después de <code>ORDER BY</code>.';
+        if (/^select\s+\*\s+from\s+ordenes\s+order\s+by\s+propina\s+desc\s+limit\s+3\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>SELECT * FROM ordenes ORDER BY propina DESC LIMIT 3;</code>.';
       }
     }
   ]
