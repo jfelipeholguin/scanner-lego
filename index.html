@@ -266,12 +266,12 @@ const COURSES = {
     { id: '03', title: 'Insertar y Modificar', goal: 'INSERT · UPDATE · DELETE con WHERE seguro', ready: true },
     { id: '04', title: 'Relaciones (JOIN)', goal: 'FOREIGN KEY · INNER JOIN · LEFT JOIN · IS NULL', ready: true },
     { id: '05', title: 'Agrupación y Totales', goal: 'COUNT · SUM · AVG · GROUP BY · HAVING', ready: true },
-    { id: '06', title: 'Diseño, Índices y TX', goal: 'Normalización · INDEX · COMMIT / ROLLBACK', ready: false }
+    { id: '06', title: 'Diseño, Índices y TX', goal: 'UNIQUE · CREATE INDEX · BEGIN · COMMIT · ROLLBACK', ready: true }
   ]
 };
 
 const emptyStage = () => ({ n1: [false, false, false, false, false], n2: [false, false, false, false, false], n3: [false, false, false, false, false], n4: [false, false, false, false, false] });
-const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03', 'sql-04', 'sql-05'];
+const READY_KEYS = ['java-01', 'java-02', 'sql-01', 'sql-02', 'sql-03', 'sql-04', 'sql-05', 'sql-06'];
 let PROG = Object.fromEntries(READY_KEYS.map(k => [k, emptyStage()]));
 try {
   const v5 = JSON.parse(localStorage.getItem('scanner_lego_progress_v5') || 'null');
@@ -843,6 +843,63 @@ const N1_GUIDED = {
         { lbl: 'LIMIT COUNT(*) >= 3;', err: '<code>LIMIT</code> recibe un número fijo de filas, no una condición.' }
       ]
     }
+  ],
+  'sql-06': [
+    {
+      ctx: '1/5 · Evitar correos repetidos y vacíos',
+      ask: 'En <code>clientes</code>, el <code>email</code> nunca puede quedar vacío ni repetirse entre dos personas:',
+      legos: () => [L('email', 'var'), L('VARCHAR(100)', 'cls'), L('NOT NULL UNIQUE', 'kw')],
+      opts: [
+        { lbl: 'email VARCHAR(100) NOT NULL UNIQUE', ok: true },
+        { lbl: 'email VARCHAR(100) NULL', err: '<code>NULL</code> permite correos vacíos y repetidos.' },
+        { lbl: 'email INT UNIQUE', err: 'Un correo electrónico es texto (<code>VARCHAR</code>), no un entero.' },
+        { lbl: 'email VARCHAR(100) GROUP BY', err: '<code>GROUP BY</code> es para consultas, no una restricción de columna.' }
+      ]
+    },
+    {
+      ctx: '2/5 · Acelerar búsquedas frecuentes (INDEX)',
+      ask: 'Tu restaurante ya tiene 500,000 órdenes y buscar por <code>cliente_id</code> se volvió lento. ¿Qué creas?',
+      legos: () => [L('CREATE INDEX', 'kw'), L('idx_ordenes_cliente', 'var'), L('ON ordenes(cliente_id);', 'src')],
+      opts: [
+        { lbl: 'CREATE INDEX idx_ordenes_cliente ON ordenes(cliente_id);', ok: true },
+        { lbl: 'CREATE TABLE idx_ordenes_cliente ON ordenes(cliente_id);', err: 'No necesitas otra tabla; necesitas un índice (<code>CREATE INDEX</code>).' },
+        { lbl: 'SELECT INDEX ON ordenes(cliente_id);', err: 'Los índices se crean con <code>CREATE INDEX</code>, no con <code>SELECT</code>.' },
+        { lbl: 'DELETE INDEX ON ordenes(cliente_id);', err: 'Eso eliminaría un índice en lugar de acelerarlo.' }
+      ]
+    },
+    {
+      ctx: '3/5 · Abrir una transacción atómica (BEGIN)',
+      ask: 'Vas a cobrar una orden y descontar inventario: o salen <b>ambos</b> pasos o <b>ninguno</b>. ¿Con qué inicias la transacción?',
+      legos: () => [L('BEGIN;', 'kw')],
+      opts: [
+        { lbl: 'BEGIN;', ok: true },
+        { lbl: 'START TABLE;', err: '<code>START TABLE</code> no existe; una transacción inicia con <code>BEGIN;</code>.' },
+        { lbl: 'SELECT TX;', err: '<code>SELECT</code> no abre transacciones.' },
+        { lbl: 'CREATE TX;', err: 'Para abrir una transacción se usa <code>BEGIN;</code>.' }
+      ]
+    },
+    {
+      ctx: '4/5 · Confirmar cambios definitivamente (COMMIT)',
+      ask: 'El cobro y el descuento de inventario salieron perfectos dentro del <code>BEGIN</code>. ¿Cómo guardas todo de forma permanente?',
+      legos: () => [L('COMMIT;', 'kw')],
+      opts: [
+        { lbl: 'COMMIT;', ok: true },
+        { lbl: 'ROLLBACK;', err: '<code>ROLLBACK</code> deshace todo; para guardar definitivamente usa <code>COMMIT;</code>.' },
+        { lbl: 'SAVE;', err: 'En SQL estándar se confirma la transacción con <code>COMMIT;</code>.' },
+        { lbl: 'END TABLE;', err: '<code>END TABLE</code> no existe en SQL.' }
+      ]
+    },
+    {
+      ctx: '5/5 · Deshacer todo ante un fallo (ROLLBACK)',
+      ask: 'Se cobró la tarjeta pero falló el descuento de inventario a mitad del <code>BEGIN</code>. ¿Cómo reviertes todo al estado anterior?',
+      legos: () => [L('ROLLBACK;', 'kw')],
+      opts: [
+        { lbl: 'ROLLBACK;', ok: true },
+        { lbl: 'COMMIT;', err: '<code>COMMIT</code> guardaría el cobro a medias con el inventario roto.' },
+        { lbl: 'UNDO;', err: 'En SQL el comando para revertir una transacción es <code>ROLLBACK;</code>.' },
+        { lbl: 'DELETE ALL;', err: 'Eso borraría datos en vez de revertir limpiamente la transacción.' }
+      ]
+    }
   ]
 };
 
@@ -945,6 +1002,13 @@ const N2_DATA = {
     { prompt: 'Calcula el <b>promedio</b> de la columna <code>propina</code>:', ans: ['SELECT', 'AVG(propina)', 'FROM', 'ordenes;'], traps: ['MEAN(propina)', 'SUM(propina)', 'MAX(propina)'] },
     { prompt: 'Cuenta cuántas órdenes tiene <b>cada plato</b> usando agrupación:', ans: ['SELECT plato, COUNT(*)', 'FROM ordenes', 'GROUP BY', 'plato;'], traps: ['ORDER BY', 'WHERE', 'HAVING'] },
     { prompt: 'Filtra los grupos de platos que tengan <b>3 o más</b> órdenes:', ans: ['GROUP BY plato', 'HAVING', 'COUNT(*) >= 3;'], traps: ['WHERE', 'ORDER BY', 'LIMIT'] }
+  ],
+  'sql-06': [
+    { prompt: 'Define <code>email</code> (hasta 100 caracteres) obligatorio y sin duplicados:', ans: ['email', 'VARCHAR(100)', 'NOT NULL', 'UNIQUE'], traps: ['NULL', 'INT', 'GROUP BY'] },
+    { prompt: 'Crea el índice <code>idx_cliente</code> sobre <code>ordenes(cliente_id)</code>:', ans: ['CREATE INDEX', 'idx_cliente', 'ON', 'ordenes(cliente_id);'], traps: ['CREATE TABLE', 'WHERE', 'SELECT'] },
+    { prompt: 'Inicia una transacción para agrupar cobro e inventario:', ans: ['BEGIN;'], traps: ['START;', 'OPEN;', 'CREATE;'] },
+    { prompt: 'Confirma permanentemente los cambios de la transacción:', ans: ['COMMIT;'], traps: ['ROLLBACK;', 'SAVE;', 'END;'] },
+    { prompt: 'Revierte todos los cambios de la transacción tras un error:', ans: ['ROLLBACK;'], traps: ['COMMIT;', 'UNDO;', 'DROP;'] }
   ]
 };
 
@@ -1105,6 +1169,13 @@ const N3_DATA = {
     { prompt: 'Error en SQL estándar al calcular la propina promedio. Toca el nombre de función roto:', tokens: ['SELECT', 'MEAN(propina)', 'FROM ordenes;'], bugIdx: 1, fix: 'AVG(propina)', opts: ['AVG(propina)', 'SUM(propina)', 'COUNT(propina)', 'TOP(propina)'], why: 'En SQL la función de promedio es <code>AVG()</code>.' },
     { prompt: 'Error al contar órdenes por plato: se usó la cláusula de ordenamiento en vez de agrupación. Toca el bloque roto:', tokens: ['SELECT plato, COUNT(*)', 'FROM ordenes', 'ORDER BY', 'plato;'], bugIdx: 2, fix: 'GROUP BY', opts: ['GROUP BY', 'WHERE', 'HAVING', 'LIMIT'], why: 'Para resumir <code>COUNT(*)</code> por cada <code>plato</code>, debes agrupar con <code>GROUP BY</code>.' },
     { prompt: 'Error SQL: no se puede usar <code>COUNT(*)</code> en <code>WHERE</code>. Toca la cláusula rota:', tokens: ['SELECT plato, COUNT(*) FROM ordenes', 'GROUP BY plato', 'WHERE', 'COUNT(*) >= 3;'], bugIdx: 2, fix: 'HAVING', opts: ['HAVING', 'ORDER BY', 'LIMIT', 'ON'], why: 'Los resultados de funciones agregadas (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>) se filtran con <code>HAVING</code>.' }
+  ],
+  'sql-06': [
+    { prompt: 'La tabla <code>clientes</code> permite registrar dos personas con el mismo correo. Toca la restricción insuficiente:', tokens: ['email', 'VARCHAR(100)', 'NULL'], bugIdx: 2, fix: 'NOT NULL UNIQUE', opts: ['NOT NULL UNIQUE', 'DEFAULT 0', 'INT', 'PRIMARY'], why: '<code>NOT NULL UNIQUE</code> obliga a que el correo exista y no se repita.' },
+    { prompt: 'Error de sintaxis al crear un índice para acelerar búsquedas en <code>ordenes</code>. Toca el bloque roto:', tokens: ['CREATE INDEX', 'idx_cliente', 'WHERE', 'ordenes(cliente_id);'], bugIdx: 2, fix: 'ON', opts: ['ON', 'FROM', 'INTO', 'SET'], why: 'En <code>CREATE INDEX</code> siempre se indica la tabla y columna con <code>ON tabla(col)</code>.' },
+    { prompt: 'Error de sintaxis al abrir una transacción en SQL. Toca el comando inventado:', tokens: ['START_TX;', 'UPDATE cuentas SET saldo = saldo - 10 WHERE id = 1;', 'COMMIT;'], bugIdx: 0, fix: 'BEGIN;', opts: ['BEGIN;', 'OPEN;', 'CREATE;', 'SELECT;'], why: 'Una transacción atómica comienza con <code>BEGIN;</code>.' },
+    { prompt: '¡Bug crítico! Hubo un error a mitad de la transacción y en vez de deshacer, guardó el daño. Toca el comando equivocado:', tokens: ['BEGIN;', 'UPDATE cuentas SET saldo = saldo - 10 WHERE id = 1;', '-- falló el paso 2', 'COMMIT;'], bugIdx: 3, fix: 'ROLLBACK;', opts: ['ROLLBACK;', 'SAVE;', 'BEGIN;', 'DROP;'], why: 'Ante un fallo dentro de una transacción debes ejecutar <code>ROLLBACK;</code> para revertir todo.' },
+    { prompt: 'Los cambios de una transacción exitosa nunca se guardaron porque se revirtieron al final. Toca el comando roto:', tokens: ['BEGIN;', 'INSERT INTO ordenes VALUES (9, \'pizza\', 5);', 'ROLLBACK;'], bugIdx: 2, fix: 'COMMIT;', opts: ['COMMIT;', 'UNDO;', 'BEGIN;', 'DELETE;'], why: 'Cuando todos los pasos salen bien, debes confirmar con <code>COMMIT;</code>.' }
   ]
 };
 
@@ -1575,6 +1646,59 @@ const N4_DATA = {
         if (/^where\b/i.test(s)) return '<code>WHERE</code> filtra filas antes de agrupar; para grupos usa <code>HAVING</code>.';
         if (/^having\s+count\s*\(\s*\*\s*\)\s*>=\s*3\s*;?$/i.test(s)) return true;
         return 'Escribe <code>HAVING COUNT(*) >= 3;</code>.';
+      }
+    }
+  ],
+  'sql-06': [
+    {
+      prompt: 'Define la columna <code>email</code> como <code>VARCHAR(100)</code> obligatoria y única:',
+      hints: ['Usa <code>NOT NULL</code> y <code>UNIQUE</code>.', 'Ejemplo: <code>email VARCHAR(100) NOT NULL UNIQUE</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/\bunique\b/i.test(s)) return 'Falta <code>UNIQUE</code> para evitar correos repetidos.';
+        if (!/\bnot\s+null\b/i.test(s)) return 'Falta <code>NOT NULL</code> para que sea obligatorio.';
+        if (/^email\s+varchar\s*\(\s*\d+\s*\)\s+(not\s+null\s+unique|unique\s+not\s+null)\s*,?$/i.test(s)) return true;
+        return 'Escribe <code>email VARCHAR(100) NOT NULL UNIQUE</code>.';
+      }
+    },
+    {
+      prompt: 'Crea un índice llamado <code>idx_cliente</code> sobre <code>ordenes(cliente_id)</code>:',
+      hints: ['Estructura: <code>CREATE INDEX nombre ON tabla(columna);</code>', 'Tabla y columna: <code>ordenes(cliente_id)</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (!/^create\s+index\b/i.test(s)) return 'Empieza con <code>CREATE INDEX</code>.';
+        if (!/\bon\s+ordenes\s*\(\s*cliente_id\s*\)/i.test(s)) return 'Indica la tabla y columna con <code>ON ordenes(cliente_id)</code>.';
+        if (/^create\s+index\s+idx_cliente\s+on\s+ordenes\s*\(\s*cliente_id\s*\)\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>CREATE INDEX idx_cliente ON ordenes(cliente_id);</code>.';
+      }
+    },
+    {
+      prompt: 'Escribe el comando SQL para iniciar una transacción atómica:',
+      hints: ['Es una sola palabra en inglés que significa "comenzar".', 'Termina con <code>;</code>.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^(begin|start\s+transaction)\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>BEGIN;</code> (o <code>START TRANSACTION;</code>).';
+      }
+    },
+    {
+      prompt: 'Todo salió bien dentro de la transacción. Escribe el comando para confirmar y guardar permanentemente:',
+      hints: ['Es una sola palabra: <code>COMMIT;</code>.', 'No uses <code>ROLLBACK</code> porque eso deshace.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^rollback\b/i.test(s)) return '<code>ROLLBACK</code> deshace; para confirmar usa <code>COMMIT;</code>.';
+        if (/^commit\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>COMMIT;</code>.';
+      }
+    },
+    {
+      prompt: 'Ocurrió un error a mitad de la transacción. Escribe el comando para revertir todos los cambios:',
+      hints: ['Es una sola palabra: <code>ROLLBACK;</code>.', 'No uses <code>COMMIT</code> porque guardaría datos incompletos.'],
+      check(raw) {
+        const s = raw.trim().replace(/\s+/g, ' ');
+        if (/^commit\b/i.test(s)) return '<code>COMMIT</code> guardaría el error; usa <code>ROLLBACK;</code>.';
+        if (/^rollback\s*;?$/i.test(s)) return true;
+        return 'Escribe <code>ROLLBACK;</code>.';
       }
     }
   ]
